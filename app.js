@@ -250,6 +250,10 @@ function shuffle(items) {
   return [...items].sort(() => Math.random() - 0.5);
 }
 
+function flatMapItems(items, mapper) {
+  return items.reduce((result, item) => result.concat(mapper(item)), []);
+}
+
 function topicMasteredCount(topic) {
   return topic.facts.filter((fact) => {
     const key = factKey(topic.id, fact);
@@ -297,7 +301,7 @@ function makeQuestion(topicId = activeTopicId, reviewOnly = false) {
   const answer = reversed ? fact[0] : fact[1];
   const formula = `${fact[0]} = ${fact[1]}`;
   const wrongPool = topic.facts
-    .flatMap((item) => [item[0], item[1]])
+    .reduce((result, item) => result.concat([item[0], item[1]]), [])
     .filter((value) => value !== answer && value !== (reversed ? fact[1] : fact[0]));
   const choices = shuffle([answer, ...shuffle(wrongPool).slice(0, 3)]);
 
@@ -307,7 +311,7 @@ function makeQuestion(topicId = activeTopicId, reviewOnly = false) {
 function makeApplicationQuestion(topicId = activeTopicId, reviewOnly = false) {
   if (topicId === "all") {
     const wrongKeys = reviewOnly ? new Set(progress.wrong) : null;
-    const candidates = topics.flatMap((topic) => topic.facts
+    const candidates = flatMapItems(topics, (topic) => topic.facts
       .filter((fact) => !wrongKeys || wrongKeys.has(factKey(topic.id, fact)))
       .map((fact) => ({ topic, fact })));
     if (!candidates.length) return null;
@@ -355,7 +359,7 @@ function makeFactQuestion(topic, fact, reversed = Math.random() > 0.78) {
   const answer = reversed ? fact[0] : fact[1];
   const formula = `${fact[0]} = ${fact[1]}`;
   const wrongPool = topic.facts
-    .flatMap((item) => [item[0], item[1]])
+    .reduce((result, item) => result.concat([item[0], item[1]]), [])
     .filter((value) => value !== answer && value !== (reversed ? fact[1] : fact[0]));
   const choices = shuffle([answer, ...shuffle(wrongPool).slice(0, 3)]);
 
@@ -1582,7 +1586,7 @@ function renderMatch() {
     key: factKey(topic.id, fact),
     matched: false
   }));
-  matchCards = shuffle(matchPairs.flatMap((pair) => [
+  matchCards = shuffle(flatMapItems(matchPairs, (pair) => [
     { id: `${pair.id}-left`, pairId: pair.id, text: pair.left },
     { id: `${pair.id}-right`, pairId: pair.id, text: pair.right }
   ]));
