@@ -1401,9 +1401,18 @@ function renderRewardGame() {
   rewardGame.question = question;
   el.gameArea.innerHTML = `
     <section class="reward-game reward-challenge">
-      <div class="topic-label reward-label">ごほうびゲーム</div>
-      <div class="reward-step">チャレンジ ${rewardGame.step + 1} / ${rewardGame.total}</div>
+      <div class="reward-game-head">
+        <div class="topic-label reward-label">ごほうびゲーム</div>
+        <div class="reward-step">ステージ ${rewardGame.step + 1} / ${rewardGame.total}</div>
+      </div>
       <h2>${question.title}</h2>
+      <div class="shop-scene" aria-label="お店のようす">
+        <div class="shop-awning">${question.shopName}</div>
+        <div class="shop-shelf">
+          ${question.items.map((item) => `<div class="shop-item"><strong>${item.icon}</strong><span>${item.name}</span><small>${item.price}</small></div>`).join("")}
+        </div>
+        <div class="coin-purse">${question.purse}</div>
+      </div>
       <p class="reward-prompt">${question.prompt}</p>
       ${rewardGame.message ? `<p class="reward-message">${rewardGame.message}</p>` : ""}
       <div class="reward-choices" aria-label="答えを選ぶ">
@@ -1416,29 +1425,53 @@ function renderRewardGame() {
 function makeRewardQuestion(step) {
   const questions = [
     {
-      title: "お買（か）いもの",
-      prompt: "2 L のジュースを mL で表（あらわ）すと、どれですか？",
-      answer: "2000 mL",
-      choices: ["200 mL", "2000 mL", "20 mL", "20000 mL"],
-      formula: "2 × 1000 = 2000 mL"
+      title: "くだものを 2つ えらぼう",
+      shopName: "くだものショップ",
+      purse: "おさいふ：500円",
+      items: [
+        { icon: "りんご", name: "りんご", price: "120円" },
+        { icon: "パン", name: "パン", price: "180円" },
+        { icon: "みず", name: "みず", price: "100円" }
+      ],
+      prompt: "りんごとパンを買（か）います。ぜんぶで何円（なんえん）ですか？",
+      answer: "300円",
+      choices: ["280円", "300円", "320円", "360円"],
+      formula: "120円 + 180円 = 300円",
+      hint: "りんごのねだんとパンのねだんを、たします。"
     },
     {
-      title: "ピザを分（わ）けよう",
-      prompt: "ピザの 1/4 と 1/4 を食（た）べました。全部（ぜんぶ）で何（なん）こぶんですか？",
-      answer: "1/2",
-      choices: ["1/4", "1/2", "2/3", "3/4"],
-      formula: "1/4 + 1/4 = 2/4 = 1/2"
+      title: "えんぴつを 3本 えらぼう",
+      shopName: "ぶんぼうぐショップ",
+      purse: "おさいふ：500円",
+      items: [
+        { icon: "えんぴつ", name: "えんぴつ", price: "80円" },
+        { icon: "けしごむ", name: "けしごむ", price: "120円" },
+        { icon: "ノート", name: "ノート", price: "150円" }
+      ],
+      prompt: "えんぴつを 3本と、けしごむを 1こ買います。何円（なんえん）ですか？",
+      answer: "360円",
+      choices: ["280円", "320円", "360円", "390円"],
+      formula: "80円 × 3 + 120円 = 360円",
+      hint: "えんぴつ 3本ぶんを かけ算して、けしごむのねだんを たします。"
     },
     {
-      title: "お出（で）かけの時間（じかん）",
-      prompt: "3時（じ）20分（ぷん）に出発（しゅっぱつ）して、30分後（ぷんご）に着（つ）きました。何時（なんじ）何分（なんぷん）ですか？",
-      answer: "3時50分",
-      choices: ["3時30分", "3時50分", "4時20分", "2時50分"],
-      formula: "3時20分 + 30分 = 3時50分"
+      title: "おつりを もらおう",
+      shopName: "おもちゃショップ",
+      purse: "1000円を はらいます",
+      items: [
+        { icon: "ボール", name: "ボール", price: "450円" },
+        { icon: "コマ", name: "コマ", price: "280円" },
+        { icon: "カード", name: "カード", price: "160円" }
+      ],
+      prompt: "ボールとコマを買います。1000円を出すと、おつりは何円（なんえん）ですか？",
+      answer: "270円",
+      choices: ["230円", "270円", "330円", "730円"],
+      formula: "450円 + 280円 = 730円、1000円 - 730円 = 270円",
+      hint: "まず 2つのねだんをたして、1000円からひきます。"
     }
   ];
   const question = questions[step] || questions[0];
-  return { ...question, hint: "場面の数字を、知っている単位や分数の考え方に置きかえて考えます。" };
+  return { ...question };
 }
 
 function answerRewardQuestion(value) {
@@ -1493,7 +1526,22 @@ function showAnswerDialog(isCorrect, selectedAnswer) {
     </section>
   `;
   document.body.appendChild(dialog);
+  const rewardButton = dialog.querySelector("[data-play-reward]");
+  if (rewardButton) {
+    rewardButton.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      startRewardGame();
+    });
+  }
   dialog.querySelector(".next-question, [data-play-reward]").focus();
+}
+
+function startRewardGame() {
+  const dialog = document.querySelector(".answer-dialog-backdrop");
+  if (dialog) dialog.remove();
+  rewardGame = { step: 0, total: 3, cleared: false, question: null, message: "" };
+  setMode("reward");
 }
 
 function closeAnswerDialog() {
@@ -1766,9 +1814,7 @@ el.gameArea.addEventListener("click", (event) => {
 
 document.body.addEventListener("click", (event) => {
   if (event.target.closest("[data-play-reward]")) {
-    closeAnswerDialog();
-    rewardGame = { step: 0, total: 3, cleared: false, question: null, message: "" };
-    setMode("reward");
+    startRewardGame();
     return;
   }
   if (event.target.closest(".next-question")) closeAnswerDialog();
