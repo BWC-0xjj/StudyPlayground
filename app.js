@@ -12,6 +12,7 @@ let selectedMatch = null;
 let matchPairs = [];
 let matchCards = [];
 let round = { answered: 0, total: 10 };
+let rewardGame = { step: 0, total: 3, cleared: false, question: null, message: "" };
 let dailyQuestion = null;
 let dailyOperation = "multiply";
 let dailySettings = { multiplyDigits: "2x2", divisorDigits: 1 };
@@ -19,7 +20,6 @@ let learnStep = { decimal: 1, fraction: 1, clock: 1 };
 
 const el = {
   topicTabs: document.querySelector("#topicTabs"),
-  topicGrid: document.querySelector("#topicGrid"),
   gameArea: document.querySelector("#gameArea"),
   streak: document.querySelector("#streak"),
   stars: document.querySelector("#stars"),
@@ -30,7 +30,6 @@ const el = {
   visualMode: document.querySelector("#visualMode"),
   dailyMode: document.querySelector("#dailyMode"),
   reviewMode: document.querySelector("#reviewMode"),
-  resetProgress: document.querySelector("#resetProgress"),
   bgmToggle: document.querySelector("#bgmToggle")
 };
 
@@ -268,18 +267,7 @@ function renderShell() {
     const active = topic.id === activeTopicId ? " active" : "";
     return `<button class="tab${active}" data-topic="${escapeHtml(topic.id)}" type="button">${topicTitle(topic)}</button>`;
   }).join("");
-
-  el.topicGrid.innerHTML = topics.map((topic) => {
-    const mastered = topicMasteredCount(topic);
-    const pct = Math.round((mastered / topic.facts.length) * 100);
-    return `
-      <button class="topic-card" data-topic="${escapeHtml(topic.id)}" type="button">
-        <strong>${topicTitle(topic)}</strong>
-        <div class="meter"><span style="width:${pct}%; background:${topic.color}"></span></div>
-        <small>${mastered}/${topic.facts.length} こ <ruby>習得<rt>しゅうとく</rt></ruby></small>
-      </button>
-    `;
-  }).join("");
+  el.topicTabs.classList.toggle("is-hidden", mode === "quiz");
 
   el.streak.textContent = progress.streak;
   el.stars.textContent = progress.stars;
@@ -314,6 +302,112 @@ function makeQuestion(topicId = activeTopicId, reviewOnly = false) {
   const choices = shuffle([answer, ...shuffle(wrongPool).slice(0, 3)]);
 
   return { topic, fact, prompt, answer, choices, formula, hint: fact[2], key: factKey(topic.id, fact) };
+}
+
+function makeApplicationQuestion(topicId = activeTopicId, reviewOnly = false) {
+  if (topicId === "all") {
+    const wrongKeys = reviewOnly ? new Set(progress.wrong) : null;
+    const candidates = topics.flatMap((topic) => topic.facts
+      .filter((fact) => !wrongKeys || wrongKeys.has(factKey(topic.id, fact)))
+      .map((fact) => ({ topic, fact })));
+    if (!candidates.length) return null;
+    const selected = candidates[Math.floor(Math.random() * candidates.length)];
+    if (selected.topic.id === "clock") {
+      const question = makeClockQuestion(selected.topic, [selected.fact]);
+      return {
+        ...question,
+        prompt: addClockReadings(`お出（で）かけの途中（とちゅう）で時計（とけい）を見（み）ました。${question.prompt}`),
+        application: true
+      };
+    }
+    const base = makeFactQuestion(selected.topic, selected.fact, false);
+    return { ...base, prompt: applicationPrompt(selected.topic, selected.fact), application: true };
+  }
+
+  const topic = topicById(topicId);
+  if (!topic) return null;
+
+  if (topic.id === "clock") {
+    const question = makeQuestion(topicId, reviewOnly);
+    if (!question) return null;
+    return {
+      ...question,
+      prompt: addClockReadings(`お出（で）かけの途中（とちゅう）で時計（とけい）を見（み）ました。${question.prompt}`),
+      application: true
+    };
+  }
+
+  const wrongKeys = reviewOnly ? new Set(progress.wrong) : null;
+  const facts = wrongKeys ? topic.facts.filter((fact) => wrongKeys.has(factKey(topic.id, fact))) : topic.facts;
+  if (!facts.length) return null;
+  const fact = facts[Math.floor(Math.random() * facts.length)];
+  const base = makeFactQuestion(topic, fact, false);
+
+  return {
+    ...base,
+    prompt: applicationPrompt(topic, fact),
+    application: true
+  };
+}
+
+function makeFactQuestion(topic, fact, reversed = Math.random() > 0.78) {
+  const prompt = reversed ? `${fact[1]} = ?` : `${fact[0]} = ?`;
+  const answer = reversed ? fact[0] : fact[1];
+  const formula = `${fact[0]} = ${fact[1]}`;
+  const wrongPool = topic.facts
+    .flatMap((item) => [item[0], item[1]])
+    .filter((value) => value !== answer && value !== (reversed ? fact[1] : fact[0]));
+  const choices = shuffle([answer, ...shuffle(wrongPool).slice(0, 3)]);
+
+  return { topic, fact, prompt, answer, choices, formula, hint: fact[2], key: factKey(topic.id, fact) };
+}
+
+function applicationPrompt(topic, fact) {
+  const [from, to] = fact;
+  const operationMatch = from.match(/^(\d+(?:\.\d+)?)\s*([+-])\s*(\d+(?:\.\d+)?)$/);
+  const targetUnit = unitLabel(to);
+
+  if (topic.id === "length") return `遠足（えんそく）の道（みち）は ${from} です。${targetUnit} で表（あらわ）すと何（なん）ですか？`;
+  if (topic.id === "weight") return `店（みせ）に届（とど）いた荷物（にもつ）は ${from} です。${targetUnit} にすると何（なん）ですか？`;
+  if (topic.id === "time") return `映画（えいが）を見（み）る時間（じかん）は ${from} です。${targetUnit} にすると何（なん）ですか？`;
+  if (topic.id === "capacity") return `水筒（すいとう）に入（はい）る水（みず）の量（りょう）は ${from} です。${targetUnit} で表（あらわ）すと何（なん）ですか？`;
+  if (topic.id === "area") return `畑（はたけ）の広（ひろ）さは ${from} です。${targetUnit} にすると何（なん）ですか？`;
+  if (topic.id === "volume") return `箱（はこ）の大（おお）きさは ${from} です。${targetUnit} で表（あらわ）すと何（なん）ですか？`;
+
+  if (topic.id === "decimal") {
+    if (operationMatch) {
+      const [, left, operator, right] = operationMatch;
+      const verb = operator === "+" ? `${right} L のジュースを足（た）しました` : `${right} L 飲（の）みました`;
+      return `水筒（すいとう）に ${left} L 入（はい）っています。${verb}。今（いま）は何（なん）L ですか？`;
+    }
+    return `リボンの長（なが）さは ${from} m です。分数（ぶんすう）で表（あらわ）すと、どれですか？`;
+  }
+
+  if (topic.id === "fraction") {
+    if (from.includes("+")) return `ピザを ${from.split("+")[0].trim()} と ${from.split("+")[1].trim()} だけ食（た）べました。全部（ぜんぶ）で何（なん）こぶんですか？`;
+    if (from.includes("-")) return `ケーキが ${from.split("-")[0].trim()} こぶんあり、そのうち ${from.split("-")[1].trim()} こぶん食（た）べました。残（のこ）りは何（なん）こぶんですか？`;
+    return `クッキーを同（おな）じ大（おお）きさに分（わ）けました。${from} は、全体（ぜんたい）のどれくらいですか？`;
+  }
+
+  return `${from} を使う場面です。${to} にすると何ですか？`;
+}
+
+function unitLabel(value) {
+  const match = String(value).match(/([A-Za-z]+(?:[²³])?)$/);
+  return match ? match[1] : "別（べつ）の単位（たんい）";
+}
+
+function addClockReadings(prompt) {
+  return prompt
+    .replace(/時こく/g, "時刻（じこく）")
+    .replace(/時間/g, "時間（じかん）")
+    .replace(/午前/g, "午前（ごぜん）")
+    .replace(/午後/g, "午後（ごご）")
+    .replace(/分後/g, "分（ふん）後（ご）")
+    .replace(/分前/g, "分（ふん）前（まえ）")
+    .replace(/なんじ/g, "何時（なんじ）")
+    .replace(/なんぷん/g, "何分（なんぷん）")
+    .replace(/なんびょう/g, "何秒（なんびょう）");
 }
 
 function randomInt(min, max) {
@@ -559,8 +653,12 @@ function makeClockQuestion(topic, availableFacts) {
 
 function renderRoundProgress(topic) {
   const roundPct = Math.round((round.answered / round.total) * 100);
-  const mastered = topicMasteredCount(topic);
-  const topicPct = Math.round((mastered / topic.facts.length) * 100);
+  const mixed = !topic;
+  const mastered = mixed
+    ? topics.reduce((total, item) => total + topicMasteredCount(item), 0)
+    : topicMasteredCount(topic);
+  const totalFacts = mixed ? topics.reduce((total, item) => total + item.facts.length, 0) : topic.facts.length;
+  const topicPct = Math.round((mastered / totalFacts) * 100);
 
   return `
     <div class="progress-stack" aria-label="練習の進みぐあい">
@@ -570,16 +668,16 @@ function renderRoundProgress(topic) {
       </div>
       <div class="meter big-meter"><span style="width:${roundPct}%"></span></div>
       <div class="progress-line quiet">
-        <span>このテーマ</span>
-        <strong>${mastered}/${topic.facts.length} こ <ruby>習得<rt>しゅうとく</rt></ruby></strong>
+        <span>${mixed ? "学習マップ全体" : "このテーマ"}</span>
+        <strong>${mastered}/${totalFacts} こ <ruby>習得<rt>しゅうとく</rt></ruby></strong>
       </div>
-      <div class="meter small-meter"><span style="width:${topicPct}%; background:${topic.color}"></span></div>
+      <div class="meter small-meter"><span style="width:${topicPct}%; background:${topic ? topic.color : "#f2b84b"}"></span></div>
     </div>
   `;
 }
 
 function renderQuiz(reviewOnly = false) {
-  currentQuestion = makeQuestion(activeTopicId, reviewOnly);
+  currentQuestion = makeApplicationQuestion("all", reviewOnly);
   acceptingAnswer = true;
 
   if (!currentQuestion) {
@@ -594,12 +692,12 @@ function renderQuiz(reviewOnly = false) {
   el.gameArea.innerHTML = `
     <div class="quiz-layout choice-only">
       <div class="question-panel">
-        <div class="topic-label" style="background:${currentQuestion.topic.color}22;color:${currentQuestion.topic.color}">
-          ${topicTitle(currentQuestion.topic)}
+        <div class="topic-label story-label" style="background:#fff0bd;color:#8a6417">
+          おはなし問題
         </div>
         ${currentQuestion.visual || ""}
         <div class="question-text">${renderUnitText(currentQuestion.prompt)}</div>
-        ${renderRoundProgress(currentQuestion.topic)}
+        ${renderRoundProgress(null)}
       </div>
       <div class="feedback-panel choice-panel">
         <div class="big-result"><ruby>答<rt>こた</rt></ruby>えを<ruby>選<rt>えら</rt></ruby>んでね。</div>
@@ -635,6 +733,7 @@ function openLearnTopic(topicId) {
   learnStep[topicId] = learnStep[topicId] || 1;
   renderShell();
   mode = "learn";
+  el.topicTabs.classList.remove("is-hidden");
   el.learnMode.classList.add("active");
   el.quizMode.classList.remove("active");
   el.matchMode.classList.remove("active");
@@ -694,6 +793,27 @@ function renderDecimalLesson(topic) {
       </div>
       <div class="learn-actions">
         <button class="ghost-button" data-learn-prev type="button"><ruby>前<rt>まえ</rt></ruby>へ</button>
+        <button class="primary-button" data-learn-next type="button"><ruby>次<rt>つぎ</rt></ruby>へ</button>
+      </div>
+    `,
+    4: `
+      <h2><ruby>分数<rt>ぶんすう</rt></ruby>を<ruby>小数<rt>しょうすう</rt></ruby>にする</h2>
+      <p>下の分数を選んでね。分母が 10 なら、1 こぶんは 0.1。上の数だけ 0.1 を集めます。</p>
+      <div class="learn-choice-row" aria-label="10分のいくつか">
+        <button class="ghost-button" data-decimal-convert="1" type="button">1/10</button>
+        <button class="ghost-button" data-decimal-convert="3" type="button">3/10</button>
+        <button class="ghost-button" data-decimal-convert="5" type="button">5/10</button>
+        <button class="ghost-button" data-decimal-convert="7" type="button">7/10</button>
+      </div>
+      <div class="decimal-strip decimal-convert-strip" aria-label="10こにわけた1">
+        ${Array.from({ length: 10 }, (_, index) => `<button class="${index < 3 ? "filled" : ""}" data-decimal-convert-part="${index + 1}" type="button"></button>`).join("")}
+      </div>
+      <div class="learn-result" id="learnResult">
+        <strong>3/10 = 0.3</strong>
+        <span>1 こぶんは 0.1。3 こで 0.1 × 3 = 0.3 です。</span>
+      </div>
+      <div class="learn-actions">
+        <button class="ghost-button" data-learn-prev type="button"><ruby>前<rt>まえ</rt></ruby>へ</button>
         <button class="primary-button" data-start-quiz type="button"><ruby>問題<rt>もんだい</rt></ruby>へ</button>
       </div>
     `
@@ -707,7 +827,7 @@ function renderDecimalLesson(topic) {
           <button class="daily-choice" data-learn-topic="fraction" type="button" onclick="openLearnTopic('fraction')">分数</button>
           <button class="daily-choice" data-learn-topic="clock" type="button" onclick="openLearnTopic('clock')">とけい</button>
         </div>
-        <div class="lesson-progress"><span style="width:${Math.round((step / 3) * 100)}%"></span></div>
+        <div class="lesson-progress"><span style="width:${Math.round((step / 4) * 100)}%"></span></div>
         ${stepHtml[step]}
       </section>
     </div>
@@ -861,6 +981,19 @@ function updateDecimalLesson(count) {
     result.innerHTML = `
       <strong>${value}</strong>
       <span>0.1 が ${count} こぶん。10 こで 1 になります。</span>
+    `;
+  }
+}
+
+function updateDecimalConversion(count) {
+  const buttons = el.gameArea.querySelectorAll("[data-decimal-convert-part]");
+  buttons.forEach((button, index) => button.classList.toggle("filled", index < count));
+  const result = el.gameArea.querySelector("#learnResult");
+  const value = (count / 10).toFixed(1);
+  if (result) {
+    result.innerHTML = `
+      <strong>${count}/10 = ${value}</strong>
+      <span>1 こぶんは 0.1。${count} こで 0.1 × ${count} = ${value} です。</span>
     `;
   }
 }
@@ -1046,7 +1179,7 @@ function makeDailyQuestion(operation = dailyOperation) {
     }
     return {
       operation,
-      prompt: `${dividend} ÷ ${divisor} = ?`,
+      prompt: `クッキー ${dividend} こを ${divisor} 人（にん）で同（おな）じ数（かず）ずつ分（わ）けます。1人分（ひとりぶん）は何（なん）こですか？`,
       answer: String(answer),
       choices: choiceNumbers(answer),
       formula: `${dividend} ÷ ${divisor} = ${answer}`,
@@ -1060,7 +1193,7 @@ function makeDailyQuestion(operation = dailyOperation) {
   const answer = left * right;
   return {
     operation,
-    prompt: `${left} × ${right} = ?`,
+    prompt: `りんごを ${left} こずつ ${right} かごに入（い）れます。りんごは全部（ぜんぶ）で何（なん）こですか？`,
     answer: String(answer),
     choices: choiceNumbers(answer),
     formula: `${left} × ${right} = ${answer}`,
@@ -1182,7 +1315,7 @@ function answerQuestion(value) {
 function refreshVisibleRoundProgress() {
   if (!currentQuestion) return;
   const progressStack = el.gameArea.querySelector(".progress-stack");
-  if (progressStack) progressStack.outerHTML = renderRoundProgress(currentQuestion.topic);
+  if (progressStack) progressStack.outerHTML = renderRoundProgress(mode === "quiz" ? null : currentQuestion.topic);
 }
 
 function uniqueMatchFacts(topic) {
@@ -1243,6 +1376,80 @@ function celebrationMascot() {
   `;
 }
 
+function renderRewardGame() {
+  acceptingAnswer = false;
+
+  if (rewardGame.cleared) {
+    el.gameArea.innerHTML = `
+      <section class="reward-game reward-complete">
+        <div class="finish-sparkles" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        ${celebrationMascot()}
+        <p class="eyebrow">ごほうびゲーム クリア！</p>
+        <h2>お店やさんチャレンジ クリア！</h2>
+        <p>3つの問題をぜんぶ解けました。つぎはまた学びに戻ろう。</p>
+        <button class="primary-button" data-return-learning type="button">まなびにもどる</button>
+      </section>
+    `;
+    return;
+  }
+
+  const question = rewardGame.question || makeRewardQuestion(rewardGame.step);
+  rewardGame.question = question;
+  el.gameArea.innerHTML = `
+    <section class="reward-game reward-challenge">
+      <div class="topic-label reward-label">ごほうびゲーム</div>
+      <div class="reward-step">チャレンジ ${rewardGame.step + 1} / ${rewardGame.total}</div>
+      <h2>${question.title}</h2>
+      <p class="reward-prompt">${question.prompt}</p>
+      ${rewardGame.message ? `<p class="reward-message">${rewardGame.message}</p>` : ""}
+      <div class="reward-choices" aria-label="答えを選ぶ">
+        ${question.choices.map((choice) => `<button class="reward-choice" data-reward-answer="${escapeHtml(choice)}" type="button">${renderUnitText(choice)}</button>`).join("")}
+      </div>
+    </section>
+  `;
+}
+
+function makeRewardQuestion(step) {
+  const questions = [
+    {
+      title: "お買（か）いもの",
+      prompt: "2 L のジュースを mL で表（あらわ）すと、どれですか？",
+      answer: "2000 mL",
+      choices: ["200 mL", "2000 mL", "20 mL", "20000 mL"],
+      formula: "2 × 1000 = 2000 mL"
+    },
+    {
+      title: "ピザを分（わ）けよう",
+      prompt: "ピザの 1/4 と 1/4 を食（た）べました。全部（ぜんぶ）で何（なん）こぶんですか？",
+      answer: "1/2",
+      choices: ["1/4", "1/2", "2/3", "3/4"],
+      formula: "1/4 + 1/4 = 2/4 = 1/2"
+    },
+    {
+      title: "お出（で）かけの時間（じかん）",
+      prompt: "3時（じ）20分（ぷん）に出発（しゅっぱつ）して、30分後（ぷんご）に着（つ）きました。何時（なんじ）何分（なんぷん）ですか？",
+      answer: "3時50分",
+      choices: ["3時30分", "3時50分", "4時20分", "2時50分"],
+      formula: "3時20分 + 30分 = 3時50分"
+    }
+  ];
+  const question = questions[step] || questions[0];
+  return { ...question, hint: "場面の数字を、知っている単位や分数の考え方に置きかえて考えます。" };
+}
+
+function answerRewardQuestion(value) {
+  if (rewardGame.cleared || !rewardGame.question) return;
+  if (value === rewardGame.question.answer) {
+    rewardGame.step += 1;
+    rewardGame.question = null;
+    rewardGame.message = "正解（せいかい）！つぎのチャレンジへ進（すす）もう。";
+    if (rewardGame.step >= rewardGame.total) rewardGame.cleared = true;
+  } else {
+    rewardGame.message = `おしい！正（ただ）しい考（かんが）え方は「${rewardGame.question.formula}」。もう一度（いちど）選（えら）んでみよう。`;
+  }
+  renderRewardGame();
+}
+
 function showAnswerDialog(isCorrect, selectedAnswer) {
   const complete = round.answered >= round.total;
   const title = isCorrect
@@ -1276,11 +1483,13 @@ function showAnswerDialog(isCorrect, selectedAnswer) {
         <span>${renderUnitText(currentQuestion.hint)}</span>
       </div>
       ${completeText}
-      <button class="primary-button next-question" type="button"><ruby>次<rt>つぎ</rt></ruby>へ</button>
+      ${complete
+        ? `<button class="primary-button reward-start" data-play-reward type="button">ごほうびゲームへ</button>`
+        : `<button class="primary-button next-question" type="button"><ruby>次<rt>つぎ</rt></ruby>へ</button>`}
     </section>
   `;
   document.body.appendChild(dialog);
-  dialog.querySelector(".next-question").focus();
+  dialog.querySelector(".next-question, [data-play-reward]").focus();
 }
 
 function closeAnswerDialog() {
@@ -1360,7 +1569,7 @@ function showDailyDialog(isCorrect, selectedAnswer) {
     </section>
   `;
   document.body.appendChild(dialog);
-  dialog.querySelector(".next-question").focus();
+  dialog.querySelector(".next-question, [data-play-reward]").focus();
 }
 
 function renderMatch() {
@@ -1444,6 +1653,7 @@ function handleMatch(card) {
 
 function setMode(nextMode) {
   mode = nextMode;
+  el.topicTabs.classList.toggle("is-hidden", mode === "quiz");
   el.learnMode.classList.toggle("active", mode === "learn");
   el.quizMode.classList.toggle("active", mode === "quiz");
   el.matchMode.classList.toggle("active", mode === "match");
@@ -1452,6 +1662,7 @@ function setMode(nextMode) {
   el.reviewMode.classList.toggle("active", mode === "review");
 
   if (mode === "learn") renderLearnMode();
+  else if (mode === "reward") renderRewardGame();
   else if (mode === "match") renderMatch();
   else if (mode === "visual") renderVisualQuiz();
   else if (mode === "daily") renderDailyChallenge(dailyOperation);
@@ -1467,17 +1678,19 @@ el.topicTabs.addEventListener("click", (event) => {
   setMode(mode === "daily" || mode === "learn" ? "quiz" : mode);
 });
 
-el.topicGrid.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-topic]");
-  if (!button) return;
-  activeTopicId = button.dataset.topic;
-  round.answered = 0;
-  renderShell();
-  setMode(mode === "daily" || mode === "learn" ? "quiz" : mode);
-  window.scrollTo({ top: 0, behavior: "smooth" });
-});
-
 el.gameArea.addEventListener("click", (event) => {
+  const rewardAnswer = event.target.closest("[data-reward-answer]");
+  if (rewardAnswer) {
+    answerRewardQuestion(rewardAnswer.dataset.rewardAnswer);
+    return;
+  }
+
+  if (event.target.closest("[data-return-learning]")) {
+    round.answered = 0;
+    setMode("learn");
+    return;
+  }
+
   const learnTopic = event.target.closest("[data-learn-topic]");
   if (learnTopic) {
     openLearnTopic(learnTopic.dataset.learnTopic);
@@ -1519,6 +1732,9 @@ el.gameArea.addEventListener("click", (event) => {
   const decimalDemo = event.target.closest("[data-decimal-demo]");
   if (decimalDemo) updateDecimalLesson(Number(decimalDemo.dataset.decimalDemo));
 
+  const decimalConvert = event.target.closest("[data-decimal-convert]");
+  if (decimalConvert) updateDecimalConversion(Number(decimalConvert.dataset.decimalConvert));
+
   const fractionPart = event.target.closest("[data-fraction-part]");
   if (fractionPart) updateFractionLesson(Number(fractionPart.dataset.fractionPart));
 
@@ -1527,7 +1743,7 @@ el.gameArea.addEventListener("click", (event) => {
 
   if (event.target.closest("[data-learn-next]")) {
     const key = ["fraction", "clock"].includes(activeTopicId) ? activeTopicId : "decimal";
-    const lastStep = key === "clock" ? 4 : 3;
+    const lastStep = key === "clock" || key === "decimal" ? 4 : 3;
     learnStep[key] = Math.min(lastStep, learnStep[key] + 1);
     openLearnTopic(key);
     return;
@@ -1545,6 +1761,12 @@ el.gameArea.addEventListener("click", (event) => {
 });
 
 document.body.addEventListener("click", (event) => {
+  if (event.target.closest("[data-play-reward]")) {
+    closeAnswerDialog();
+    rewardGame = { step: 0, total: 3, cleared: false, question: null, message: "" };
+    setMode("reward");
+    return;
+  }
   if (event.target.closest(".next-question")) closeAnswerDialog();
 });
 
@@ -1560,13 +1782,6 @@ el.matchMode.addEventListener("click", () => setMode("match"));
 el.visualMode.addEventListener("click", () => setMode("visual"));
 el.dailyMode.addEventListener("click", () => setMode("daily"));
 el.reviewMode.addEventListener("click", () => setMode("review"));
-el.resetProgress.addEventListener("click", () => {
-  progress = { stars: 0, streak: 0, mastered: {}, achieved: {}, wrong: [], daily: {} };
-  round.answered = 0;
-  saveProgress();
-  renderShell();
-  setMode(mode);
-});
 el.bgmToggle.addEventListener("click", toggleBgm);
 document.addEventListener("pointerdown", resumeBgmAfterGesture, { passive: true });
 

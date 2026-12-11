@@ -248,6 +248,10 @@ h2 {
   color: #fff;
 }
 
+.is-hidden {
+  display: none !important;
+}
+
 .review-count {
   display: inline-grid;
   place-items: center;
@@ -416,6 +420,127 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.learn-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+.reward-game {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: clamp(24px, 6vw, 52px);
+  text-align: center;
+  background: linear-gradient(145deg, #fff8df, #fff);
+  border: 2px solid #f2c861;
+  border-radius: 18px;
+}
+
+.reward-game h2,
+.reward-game p {
+  margin: 0;
+}
+
+.reward-label {
+  background: #fff0bd;
+  color: #8a6417;
+}
+
+.reward-progress {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: #8a6417;
+}
+
+.reward-progress strong {
+  font-size: 34px;
+}
+
+.reward-stars {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(48px, 1fr));
+  gap: 12px;
+  width: min(100%, 430px);
+}
+
+.reward-star {
+  aspect-ratio: 1;
+  border: 2px solid #f2c861;
+  border-radius: 12px;
+  background: #fff;
+  color: #f0b52e;
+  font-size: 34px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.reward-star:hover,
+.reward-star:focus-visible {
+  transform: translateY(-3px) scale(1.04);
+}
+
+.reward-star.collected {
+  background: #fff0bd;
+}
+
+.reward-complete {
+  min-height: 360px;
+}
+
+.reward-challenge {
+  min-height: 360px;
+}
+
+.reward-step {
+  color: #8a6417;
+  font-weight: 900;
+}
+
+.reward-prompt {
+  max-width: 620px;
+  font-size: clamp(20px, 3vw, 30px);
+  font-weight: 900;
+  line-height: 1.55;
+}
+
+.reward-message {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff;
+  color: #8a6417;
+  font-weight: 800;
+}
+
+.reward-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(130px, 1fr));
+  gap: 12px;
+  width: min(100%, 520px);
+}
+
+.reward-choice {
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 2px solid #e8b84f;
+  border-radius: 12px;
+  background: #fff;
+  color: #5f481d;
+  font-size: 20px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.reward-choice:hover,
+.reward-choice:focus-visible {
+  background: #fff0bd;
+  transform: translateY(-2px);
 }
 
 .lesson-cards {
