@@ -574,7 +574,8 @@ body.playing { overflow: hidden; }
 }
 .festival { width: 100%; height: 100%; touch-action: none; }
 .islands .steer button { width: 42%; background: #2977ba; box-shadow: 0 5px #105288; }
-.islands .leap button { margin: auto; width: min(80%,420px); }
+.islands .leap button { width: min(42%,220px); font-size: 20px; }
+.islands .leap button:active { filter: brightness(1.25); }
 @media (orientation:portrait) {
   .islands .arcade-menu {
     grid-template-columns: repeat(2,minmax(0,1fr));

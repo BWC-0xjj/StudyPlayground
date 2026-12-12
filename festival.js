@@ -63,25 +63,24 @@ function festival(kind) {
     screen.insertAdjacentHTML("beforeend",`
       <svg class="festival" viewBox="0 0 ${width} 600">
         ${background}
-        <g id="item" color="#ff4555">${race?racer:circus?hoop:apple}</g>
+        <g id="item" color="#ff4555">${race?racer:circus?"":apple}</g>
         <g id="player" color="#ffee46">${race?racer:circus?acrobat:basket}</g>
       </svg>
-      <footer class="${circus?"leap":"steer"}">${circus?'<button>ジャンプ</button>':'<button aria-label="ひだり">◀</button><button aria-label="みぎ">▶</button>'}</footer>`);
+      <footer class="${circus?"leap":"steer"}">${circus?'<button>すすむ ▶</button><button>ジャンプ</button>':'<button aria-label="ひだり">◀</button><button aria-label="みぎ">▶</button>'}</footer>`);
     const scene=screen.querySelector(".festival");
     const player=scene.querySelector("#player"), item=scene.querySelector("#item");
     const road=scene.querySelector("#road"), counter=screen.querySelector("b");
-    let lane=Math.floor(lanes/2), x=center(lane), jumpTime=1, score=0, lives=3;
+    if (circus) return runCircus(screen,listen,signal,level,endStage,target);
+    let lane=Math.floor(lanes/2), x=center(lane), score=0, lives=3;
     let distance=0, nextLane=lane, travel=0, flash=0;
     function move(direction) {
-      if (circus) {
-        if (jumpTime>=.88) jumpTime=0;
-      } else lane=Math.max(0,Math.min(lanes-1,lane+direction));
+      lane=Math.max(0,Math.min(lanes-1,lane+direction));
     }
     screen.querySelectorAll("footer button").forEach((btn,i)=>listen(btn,"click",()=>move(i?1:-1)));
     listen(window,"keydown",e=>{
       if (!["ArrowLeft","ArrowRight","ArrowUp","Space"].includes(e.code)) return;
       e.preventDefault();
-      if (!e.repeat && (circus || e.code==="ArrowLeft" || e.code==="ArrowRight")) move(e.code==="ArrowLeft"?-1:1);
+      if (!e.repeat && (e.code==="ArrowLeft" || e.code==="ArrowRight")) move(e.code==="ArrowLeft"?-1:1);
     });
     function steer(e) {
       const point=scene.createSVGPoint();
@@ -91,48 +90,51 @@ function festival(kind) {
       lane=Math.max(0,Math.min(lanes-1,Math.floor((localX-90)*lanes/360)));
     }
     listen(scene,"pointerdown",e=>{
-      if (circus) return move(0);
       scene.setPointerCapture(e.pointerId);
       steer(e);
     });
-    listen(scene,"pointermove",e=>{ if (!circus && scene.hasPointerCapture(e.pointerId)) steer(e); });
+    listen(scene,"pointermove",e=>{ if (scene.hasPointerCapture(e.pointerId)) steer(e); });
     function reset() {
       distance=0;
-      if (race) nextLane=lane;
-      else if (!circus) {
+      if (race) {
+        nextLane=lane;
+        place(item,center(nextLane),-45);
+      }
+      else {
         nextLane=(nextLane+randomInt(1,lanes-1))%lanes;
         item.style.color=["#f43653","#ff8b19","#a542c0"][randomInt(0,2)];
       }
-      counter.textContent=`♥ ${lives}　${score}/${target}`;
+      counter.textContent=(race?"":"♥ "+lives+"　")+score+"/"+target;
     }
-    const speed=(circus?220:180)+level*(circus?54:44);
+    const speed=180+level*44;
     function place(shape,px,py) {
       shape.setAttribute("transform",`translate(${px} ${py})`);
     }
     function step(dt) {
       distance+=speed*dt;
       travel+=speed*dt;
-      jumpTime+=dt;
       flash-=dt;
       player.style.opacity=flash>0?".4":"1";
       x+=Math.sign(center(lane)-x)*Math.min(Math.abs(center(lane)-x),dt*700);
-      const height=jumpTime<.88?160*Math.sin(Math.PI*jumpTime/.88):0;
       if (road) road.setAttribute("transform",`translate(0 ${travel*1.8%80})`);
-      if (circus) {
-        place(player,152,450-height);
-        place(item,840-distance,310);
-      } else {
-        place(player,x,500);
-        place(item,center(nextLane),distance-45);
-      }
-      // Judge at the hoop centre, basket rim or the first overlap of the cars.
-      if (distance < (circus?688:race?470:522)) return;
+      place(player,x,500);
+      place(item,center(nextLane),distance-45);
       const gap=Math.abs(x-center(nextLane));
-      const success=circus ? height>107 : race ? gap>53 : gap<65;
-      if (success) score++;
+      if (race) {
+        const dy=Math.abs(distance-45-500);
+        // The wheels are wider than the nose and tail.
+        if ((dy<=88 && gap<=50) || (dy<=81 && gap<=59) || (dy<=72 && gap<=68)) {
+          return endStage(false,`ぶつかった！ ${score} / ${target}`);
+        }
+        if (distance-45 < 600+45) return;
+        if (++score===target) return endStage(true,"ゴール！");
+        return reset();
+      }
+      if (distance < 522) return;
+      if (gap<65) score++;
       else { lives--; flash=.32; }
       if (!lives) return endStage(false,`${score} / ${target}　もうすこし！`);
-      if (score===target) return endStage(true,race?"ゴール！":circus?"ジャンプ だいせいこう！":"ぜんぶ キャッチ！");
+      if (score===target) return endStage(true,"ぜんぶ キャッチ！");
       reset();
     }
     let frame, last=performance.now();
@@ -145,4 +147,71 @@ function festival(kind) {
     reset();
     animate(last);
   };
+}
+
+function runCircus(screen,listen,signal,level,endStage,target) {
+  const course=screen.querySelector("#item");
+  const player=screen.querySelector("#player");
+  const counter=screen.querySelector("b");
+  const [forward,leap]=screen.querySelectorAll("footer button");
+  const speed=205+level*25;
+  const duration=.96;
+  const radius=98-level*5;
+  const rings=Array.from({length:target},(_,i)=>450+i*(470-level*12));
+  const goal=rings[target-1]+350;
+  const marker=speed*duration/2;
+  course.innerHTML=rings.map(pos=>`
+    <g transform="translate(${pos} 305)">
+      <path d="M0 ${radius}V181" stroke="#ffdb75" stroke-width="7"/>
+      <g transform="scale(1 ${radius/69})">${hoop}</g>
+      <path d="M${-marker-27} 174l27-16 27 16" stroke="#fff385" stroke-width="10" fill="none"/>
+    </g>`).join("")+`
+    <g transform="translate(${goal} 490)">
+      <path d="M0 0V-280" stroke="white" stroke-width="10"/>
+      <path d="M0-280H150L130-245 150-210H0Z" fill="#ffce40"/>
+      <text x="12" y="-236" font-size="30" font-weight="bold" fill="#44266c">ゴール</text>
+    </g>`;
+  let pos=150, air=0, passed=0, frame, last=performance.now();
+  const moving=new Set();
+  function jump() {
+    if (!air) air=duration;
+  }
+  listen(forward,"pointerdown",e=>{
+    forward.setPointerCapture(e.pointerId);
+    moving.add(e.pointerId);
+  });
+  listen(forward,"lostpointercapture",e=>moving.delete(e.pointerId));
+  listen(leap,"pointerdown",jump);
+  listen(window,"keydown",e=>{
+    if (!["ArrowRight","ArrowUp","Space"].includes(e.code)) return;
+    e.preventDefault();
+    if (e.code==="ArrowRight") moving.add("key");
+    else if (!e.repeat) jump();
+  });
+  listen(window,"keyup",e=>{ if (e.code==="ArrowRight") moving.delete("key"); });
+  listen(window,"blur",()=>moving.clear());
+  listen(document,"visibilitychange",()=>moving.clear());
+  signal.addEventListener("abort",()=>cancelAnimationFrame(frame));
+  function animate(now) {
+    const dt=Math.min(.05,(now-last)/1000);
+    last=now;
+    pos+=speed*(moving.size ? dt : Math.min(air,dt));
+    air=Math.max(0,air-dt);
+    const y=450-145*Math.sin(Math.PI*air/duration);
+    const camera=Math.min(pos-150,goal-640);
+    course.setAttribute("transform",`translate(${-camera} 0)`);
+    const tilt=air?0:moving.size?Math.sin(pos/10)*7:0;
+    player.setAttribute("transform",`translate(${pos-camera} ${y}) rotate(${tilt})`);
+    if (passed<target) {
+      const offset=pos-rings[passed];
+      if (Math.abs(offset)<=22 && (y-53<=305-radius+7 || y+39>=305+radius-7)) {
+        return endStage(false,`わに ぶつかった！ ${passed} / ${target}`);
+      }
+      if (offset>22) passed++;
+    }
+    counter.textContent=passed+"/"+target;
+    if (pos>=goal && passed===target) return endStage(true,"ゴール！ ぜんぶ くぐれたね！");
+    frame=requestAnimationFrame(animate);
+  }
+  animate(last);
 }
