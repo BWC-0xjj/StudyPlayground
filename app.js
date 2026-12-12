@@ -23,9 +23,6 @@ const el = {
   quizMode: document.querySelector("#quizMode"),
   englishMode: document.querySelector("#englishMode"),
   dailyGame: document.querySelector("#dailyGame"),
-  matchMode: document.querySelector("#matchMode"),
-  visualMode: document.querySelector("#visualMode"),
-  reviewMode: document.querySelector("#reviewMode"),
   bgmToggle: document.querySelector("#bgmToggle")
 };
 
@@ -47,7 +44,7 @@ function loadProgress() {
       ...stored,
       mastered: stored.mastered || fallback.mastered,
       achieved: stored.achieved || fallback.achieved,
-      wrong: (stored.wrong || []).filter(k => skills.some(id => skillKey(id) === k)),
+      wrong: (stored.wrong || []).filter(k => [...skills,"challenge","blocks","weight"].some(id => skillKey(id) === k) || englishWords.some(w => w.key === k)),
       daily: stored.daily || fallback.daily
     };
     syncAchievedProgress(merged);
@@ -274,8 +271,6 @@ function renderShell() {
   el.streak.textContent = progress.streak;
   el.stars.textContent = progress.stars;
   el.mastered.textContent = Object.keys(progress.achieved).length;
-  const reviewCount = progress.wrong.length;
-  el.reviewMode.innerHTML = `ふくしゅう${reviewCount ? `<span class="review-count">${reviewCount}</span>` : ""}`;
 }
 
 function randomInt(min, max) {
@@ -542,25 +537,15 @@ function renderRoundProgress(topic) {
   `;
 }
 
-function renderQuiz(reviewOnly = false) {
+function renderQuiz(lesson = "") {
   if (mode === "english") return renderEnglish();
-  currentQuestion = nextStory(reviewOnly, mode === "visual");
+  currentQuestion = lesson ? {...freshStory(lesson), lesson, kind:"ミニチャレンジ"} : nextStory();
   acceptingAnswer = true;
-
-  if (!currentQuestion) {
-    el.gameArea.innerHTML = `
-      <div class="empty-state">
-        <div><ruby>復習<rt>ふくしゅう</rt></ruby>する<ruby>問題<rt>もんだい</rt></ruby>はありません。まいにちで<ruby>新<rt>あたら</rt></ruby>しい<ruby>問題<rt>もんだい</rt></ruby>にチャレンジしよう。</div>
-      </div>
-    `;
-    return;
-  }
-
   el.gameArea.innerHTML = `
     <div class="quiz-layout choice-only">
       <div class="question-panel">
         <div class="story-label">
-          <span>おはなしもんだい</span><span>きょう ${todayDailyProgress().count || 0} もん せいかい</span>
+          <span>${currentQuestion.kind}</span><span>きょう ${todayDailyProgress().count || 0} もん せいかい</span>
         </div>
         ${currentQuestion.visual || ""}
         <div class="question-text">${renderUnitText(currentQuestion.prompt)}</div>
@@ -576,44 +561,14 @@ function renderQuiz(reviewOnly = false) {
   `;
 }
 
-function renderLearnMode() {
-  const topic = topicById(activeTopicId);
-  if (topic.id === "decimal") {
-    renderDecimalLesson(topic);
-    return;
-  }
-  if (topic.id === "fraction") {
-    renderFractionLesson(topic);
-    return;
-  }
-  if (topic.id === "clock") {
-    renderClockLesson(topic);
-    return;
-  }
-  activeTopicId = "decimal";
-  renderShell();
-  renderDecimalLesson(topicById("decimal"));
-}
-
 function openLearnTopic(topicId) {
   activeTopicId = topicId;
-  learnStep[topicId] = learnStep[topicId] || 1;
-  renderShell();
-  mode = "learn";
-  el.learnMode.classList.add("active");
-  el.quizMode.classList.remove("active");
-  el.matchMode.classList.remove("active");
-  el.visualMode.classList.remove("active");
-
-  el.reviewMode.classList.remove("active");
+  if (topicId === "match") return setMode("match");
   if (topicId === "fraction") renderFractionLesson(topicById("fraction"));
   else if (topicId === "clock") renderClockLesson(topicById("clock"));
-  else renderDecimalLesson(topicById("decimal"));
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  else if (topicId === "decimal") renderDecimalLesson(topicById("decimal"));
+  else renderLab(topicId);
 }
-
-window.openLearnTopic = openLearnTopic;
-
 function renderDecimalLesson(topic) {
   const step = learnStep.decimal;
   const stepHtml = {
@@ -688,11 +643,7 @@ function renderDecimalLesson(topic) {
     <div class="learn-layout">
       <section class="learn-panel">
         <div class="topic-label" style="background:${topic.color}22;color:${topic.color}">${topicTitle(topic)}</div>
-        <div class="lesson-switch">
-          <button class="daily-choice active" data-learn-topic="decimal" type="button" onclick="openLearnTopic('decimal')">小数</button>
-          <button class="daily-choice" data-learn-topic="fraction" type="button" onclick="openLearnTopic('fraction')">分数</button>
-          <button class="daily-choice" data-learn-topic="clock" type="button" onclick="openLearnTopic('clock')">とけい</button>
-        </div>
+        ${classBack}
         <div class="lesson-progress"><span style="width:${Math.round((step / 4) * 100)}%"></span></div>
         ${stepHtml[step]}
       </section>
@@ -753,11 +704,7 @@ function renderFractionLesson(topic) {
     <div class="learn-layout">
       <section class="learn-panel">
         <div class="topic-label" style="background:${topic.color}22;color:${topic.color}">${topicTitle(topic)}</div>
-        <div class="lesson-switch">
-          <button class="daily-choice" data-learn-topic="decimal" type="button" onclick="openLearnTopic('decimal')">小数</button>
-          <button class="daily-choice active" data-learn-topic="fraction" type="button" onclick="openLearnTopic('fraction')">分数</button>
-          <button class="daily-choice" data-learn-topic="clock" type="button" onclick="openLearnTopic('clock')">とけい</button>
-        </div>
+        ${classBack}
         <div class="lesson-progress"><span style="width:${Math.round((step / 3) * 100)}%"></span></div>
         ${stepHtml[step]}
       </section>
@@ -826,11 +773,7 @@ function renderClockLesson(topic) {
     <div class="learn-layout">
       <section class="learn-panel clock-lesson">
         <div class="topic-label" style="background:${topic.color}22;color:${topic.color}">${topicTitle(topic)}</div>
-        <div class="lesson-switch">
-          <button class="daily-choice" data-learn-topic="decimal" type="button" onclick="openLearnTopic('decimal')">小数</button>
-          <button class="daily-choice" data-learn-topic="fraction" type="button" onclick="openLearnTopic('fraction')">分数</button>
-          <button class="daily-choice active" data-learn-topic="clock" type="button" onclick="openLearnTopic('clock')">とけい</button>
-        </div>
+        ${classBack}
         <div class="lesson-progress"><span style="width:${Math.round((step / 4) * 100)}%"></span></div>
         ${stepHtml[step]}
       </section>
@@ -877,10 +820,6 @@ function updateFractionLesson(count) {
   }
 }
 
-function renderVisualQuiz() {
-  renderQuiz();
-}
-
 function normalizeAnswer(value) {
   return String(value)
     .replace(/\s+/g, "")
@@ -896,6 +835,7 @@ function answerQuestion(value) {
   acceptingAnswer = false;
 
   const isCorrect = normalizeAnswer(value) === normalizeAnswer(currentQuestion.answer);
+  currentQuestion.solved = isCorrect;
   const buttons = document.querySelectorAll(".answer-button");
   buttons.forEach((button) => {
     if (button.dataset.answer === currentQuestion.answer) button.classList.add("correct");
@@ -905,17 +845,21 @@ function answerQuestion(value) {
 
   const day = todayDailyProgress();
   if (mode === "english") {
-    progress.enDeck.shift();
+    progress.lastEnglish = currentQuestion.key;
+    if (progress.enDeck) progress.enDeck = progress.enDeck.filter(key => key !== currentQuestion.key);
     speakEnglish(currentQuestion.formula);
   }
-  if (mode === "quiz" && day.deck) day.deck.shift();
-  if (mode === "review" && !isCorrect) {
-    progress.wrong = progress.wrong.filter(k => k !== currentQuestion.key);
-    progress.wrong.push(currentQuestion.key);
+  if (mode === "quiz") {
+    if (currentQuestion.basic) day.practiceDeck.shift();
+    if (isCorrect) day.mathCount = (day.mathCount || 0) + 1;
   }
+  recordPractice(currentQuestion.key, isCorrect);
   if (isCorrect) {
     day.count = (day.count || 0) + 1;
-    progress.wrong = progress.wrong.filter(k => k !== currentQuestion.key);
+    if (currentQuestion.lesson) {
+      progress.lessons = progress.lessons || {};
+      progress.lessons[currentQuestion.lesson] = true;
+    }
     round.answered = Math.min(round.total, round.answered + 1);
     progress.streak += 1;
     progress.stars += 1;
@@ -925,9 +869,6 @@ function answerQuestion(value) {
     }
   } else {
     progress.streak = 0;
-    if (currentQuestion.key.startsWith("story:") && !progress.wrong.includes(currentQuestion.key)) {
-      progress.wrong.push(currentQuestion.key);
-    }
   }
 
   saveProgress();
@@ -1034,6 +975,7 @@ function showAnswerDialog(isCorrect, selectedAnswer) {
         <span>${renderUnitText(currentQuestion.hint)}</span>
         ${mode === "english" ? listenButton(currentQuestion.formula) : ""}
       </div>
+      ${currentQuestion.lesson && isCorrect ? "<p>🏅 レッスン クリア！</p>" : ""}
       ${completeText}
       ${complete
         ? `<button class="primary-button reward-start" data-play-reward type="button">10分 あそぶ</button>`
@@ -1101,8 +1043,10 @@ function startRewardGame(daily = false) {
 function closeAnswerDialog() {
   const dialog = document.querySelector(".answer-dialog-backdrop");
   if (dialog) dialog.remove();
-  if (mode === "visual") renderVisualQuiz();
-  else renderQuiz(mode === "review");
+  if (currentQuestion.lesson) {
+    if (currentQuestion.solved) setMode("learn");
+    else renderQuiz(currentQuestion.lesson);
+  } else renderQuiz();
 }
 
 function renderMatch() {
@@ -1122,6 +1066,7 @@ function renderMatch() {
 
 function renderMatchBoard(message = "<ruby>同<rt>おな</rt></ruby>じ<ruby>意味<rt>いみ</rt></ruby>のカードをペアにしよう。") {
   el.gameArea.innerHTML = `
+    ${classBack}
     <div class="match-layout">
       <div class="feedback-panel">
         <div class="big-result">${message}</div>
@@ -1168,7 +1113,12 @@ function handleMatch(card) {
     selectedMatch = null;
     const done = matchPairs.every((item) => item.matched);
     renderMatchBoard(done ? "<ruby>全部<rt>ぜんぶ</rt></ruby>ペアになったよ！" : renderUnitText(pair.hint));
-    if (done) setTimeout(() => { if (mode === "match") renderMatch(); }, 1300);
+    if (done) {
+      progress.lessons = progress.lessons || {};
+      progress.lessons.match = true;
+      saveProgress();
+      el.gameArea.insertAdjacentHTML("beforeend", classBack);
+    }
   } else {
     progress.streak = 0;
     saveProgress();
@@ -1184,19 +1134,14 @@ function setMode(nextMode) {
   if (mode === "reward" && document.querySelector(".islands")) return;
   if (mode === "english") stopEnglishVoice();
   mode = nextMode;
+  acceptingAnswer = false;
   el.englishMode.classList.toggle("active", mode === "english");
-  el.learnMode.classList.toggle("active", mode === "learn");
+  el.learnMode.classList.toggle("active", mode === "learn" || mode === "match");
   el.quizMode.classList.toggle("active", mode === "quiz");
-  el.matchMode.classList.toggle("active", mode === "match");
-  el.visualMode.classList.toggle("active", mode === "visual");
-  el.reviewMode.classList.toggle("active", mode === "review");
-
   if (mode === "learn") renderLearnMode();
   else if (mode === "match") renderMatch();
-  else if (mode === "visual") renderVisualQuiz();
-  else renderQuiz(mode === "review");
+  else renderQuiz();
 }
-
 el.gameArea.addEventListener("click", (event) => {
   const learnTopic = event.target.closest("[data-learn-topic]");
   if (learnTopic) {
@@ -1204,17 +1149,8 @@ el.gameArea.addEventListener("click", (event) => {
     return;
   }
 
-  if (event.target.closest("[data-start-quiz]")) {
-    if (!["decimal", "fraction", "clock"].includes(activeTopicId)) activeTopicId = "decimal";
-    renderShell();
-    setMode("quiz");
-    return;
-  }
-
-  if (event.target.closest("[data-start-visual]")) {
-    setMode("visual");
-    return;
-  }
+  if (event.target.closest("[data-class-back]")) return setMode("learn");
+  if (event.target.closest("[data-start-quiz]")) return renderQuiz(activeTopicId);
 
   const answer = event.target.closest("[data-answer]");
   if (answer) answerQuestion(answer.dataset.answer);
@@ -1279,9 +1215,6 @@ el.englishMode.addEventListener("click", () => {
 el.dailyGame.addEventListener("click", () => startRewardGame(true));
 setInterval(updateGameButton, 1000);
 window.addEventListener("pageshow", updateGameButton);
-el.matchMode.addEventListener("click", () => setMode("match"));
-el.visualMode.addEventListener("click", () => setMode("visual"));
-el.reviewMode.addEventListener("click", () => setMode("review"));
 el.bgmToggle.addEventListener("click", toggleBgm);
 document.addEventListener("pointerdown", resumeBgmAfterGesture, { passive: true });
 

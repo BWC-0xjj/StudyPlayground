@@ -3,20 +3,57 @@
 const skills = ["money","subtract","multiply","divide","length","measure","clock","decimal","fraction","chart"];
 const skillKey = id => "story:" + id;
 
-function nextStory(review, visual) {
-  const day = todayDailyProgress();
-  let id;
-  if (review) {
-    const keys = progress.wrong.filter(k => k.startsWith("story:"));
-    if (!keys.length) return null;
-    id = keys[0].slice(6);
-  } else if (visual) {
-    id = progress.lastSkill === "clock" ? "chart" : "clock";
-  } else {
-    if (!day.deck || !day.deck.length) day.deck = shuffle(skills);
-    if (day.deck.length > 1 && day.deck[0] === progress.lastSkill) day.deck.push(day.deck.shift());
-    id = day.deck[0];
+function reviewDue(key) {
+  const item = (progress.schedule || {})[key];
+  if (!item) return true;
+  if (item.day !== todayKey()) return true;
+  return !item.passed && ((progress.turns || {})[key.split(":")[0]] || 0) >= item.after;
+}
+
+function recordPractice(key, correct) {
+  const subject = key.split(":")[0];
+  const turns = progress.turns || (progress.turns = {});
+  turns[subject] = (turns[subject] || 0) + 1;
+  const schedule = progress.schedule || (progress.schedule = {});
+  const pending = progress.wrong.includes(key);
+  if (correct && !pending) return;
+  if (correct && !reviewDue(key)) return;
+  progress.wrong = progress.wrong.filter(k => k !== key);
+  if (correct && schedule[key] && schedule[key].passed) {
+    delete schedule[key];
+    return;
   }
+  progress.wrong.push(key);
+  schedule[key] = {day:todayKey(), passed:correct, after:turns[subject]+2};
+}
+
+function nextStory() {
+  const day = todayDailyProgress();
+  const slot = (day.mathCount || 0) % 10;
+  const basic = skills.filter(id => id !== "clock" && id !== "chart");
+  if (!day.practiceDeck || !day.practiceDeck.length) day.practiceDeck = shuffle(basic);
+  const review = [3,7].includes(slot) && progress.wrong.find(k => k.startsWith("story:") && reviewDue(k));
+  let id = day.practiceDeck[0];
+  let kind = "おはなしもんだい";
+  if (review) {
+    id = review.slice(6);
+    kind = "もういちど";
+  } else if (slot === 2 || slot === 6) {
+    id = slot === 2 ? "clock" : "chart";
+    kind = "えで かんがえよう";
+  } else if (slot === 9) {
+    id = "challenge";
+    kind = "スペシャルチャレンジ";
+  } else {
+    if (day.practiceDeck.length > 1 && id === progress.lastSkill) {
+      day.practiceDeck.push(day.practiceDeck.shift());
+      id = day.practiceDeck[0];
+    }
+  }
+  return {...freshStory(id), kind, basic:kind === "おはなしもんだい"};
+}
+
+function freshStory(id) {
   // Keep only short fingerprints and the previous scene, never the question text.
   const recent = progress.recent || (progress.recent = {});
   const history = recent[id] || { hashes: [], scene: randomInt(0,1) };
@@ -43,6 +80,23 @@ function story(id, alternate = false) {
     return {key, prompt, answer: label(n), choices: shuffle(options.map(label)), hint, formula, visual};
   }
   const a = r(12,49), b = r(3,9), c = r(3,9);
+  if (id === "weight") {
+    const grams = a*10;
+    return build(`りんごが ${grams} g。はこと あわせて 1 kg です。はこは なん g？`,
+      1000-grams," g","1 kg は 1000 g。りんごの おもさを ひこう。",`1000 − ${grams} = ${1000-grams} g`,50);
+  }
+  if (id === "blocks") {
+    const width = r(2,5), height = r(2,4);
+    return build(`つみきで かべを つくったよ。うしろに つみきは ないよ。あと ${b}こ たすと ぜんぶで なんこ？`,
+      width*height+b,"こ",`1だんに ${width}こ。それが ${height}だん。あとから たすぶんも わすれずにね。`,
+      `${width} × ${height} ＋ ${b} = ${width*height+b}こ`,1,blockWall(width,height));
+  }
+  if (id === "challenge") {
+    const [item, group] = alternate ? ["シール","チーム"] : ["クッキー","クラス"];
+    return build(`${item}が 1ふくろに ${a}まい。 ${b}ふくろ あります。${b}${group}に ${c}まいずつ くばると、のこりは なんまい？`,
+      (a-c)*b,"まい",`ぜんぶで ${a*b}まい。くばるのは ${c} × ${b} で ${c*b}まい。ぜんぶから ひこう。`,
+      `${a} × ${b} − ${c} × ${b} = ${(a-c)*b}まい`,b);
+  }
   if (alternate) {
     switch (id) {
       case "money":

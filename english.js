@@ -65,6 +65,8 @@ function nextEnglishWord() {
       for (const group of groups) progress.enDeck.push(group.pop().key);
     }
   }
+  const index = progress.enDeck.findIndex(key => key !== progress.lastEnglish && !progress.wrong.includes(key));
+  if (index > 0) progress.enDeck.unshift(progress.enDeck.splice(index,1)[0]);
   return englishWords.find(w => w.key === progress.enDeck[0]);
 }
 
@@ -73,17 +75,18 @@ function englishPicture(w) {
 }
 
 function renderEnglish() {
-  const w = nextEnglishWord();
-  const picturePrompt = progress.enDeck.length % 2 === 1;
+  const due = progress.wrong.find(k => k.startsWith("en:") && reviewDue(k));
+  const w = due ? englishWords.find(item => item.key === due) : nextEnglishWord();
+  const picturePrompt = ((progress.turns || {}).en || 0) % 2 === 1;
   const others = shuffle(englishWords.filter(item => item.title === w.title && item !== w));
   const options = shuffle([w, ...others.slice(0,3)]);
-  currentQuestion = {key:w.key, answer:w.word, formula:w.line, hint:w.translation + "　" + w.tip, options};
+  currentQuestion = {key:w.key, review:!!due, answer:w.word, formula:w.line, hint:w.translation + "　" + w.tip, options};
   acceptingAnswer = true;
   saveProgress();
   el.gameArea.innerHTML = `
     <div class="quiz-layout choice-only english">
       <div class="question-panel">
-        <div class="story-label"><span>${w.title}</span><span>きょう ${todayDailyProgress().count || 0} もん せいかい</span></div>
+        <div class="story-label"><span>${due ? "もういちど ・ " : ""}${w.title}</span><span>きょう ${todayDailyProgress().count || 0} もん せいかい</span></div>
         <div class="en-scene">
           ${picturePrompt ? englishPicture(w) : '<div class="en-guide" aria-hidden="true">🦊</div>'}
           ${picturePrompt ? "" : `<strong lang="en">${w.line}</strong>${listenButton(w.line)}`}
