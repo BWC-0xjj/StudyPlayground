@@ -8,7 +8,9 @@
 
 ## 週間ランキング（任意）
 
-初期設定では端末内だけに記録します。端末間で共有する場合、GitHub Pages とは別に
+公開版は Cloudflare Workers と D1 に接続します。ローカルでは端末内だけに記録します。
+別の環境では ranking.js の公開元と index.html の data-endpoint を変更してください。
+以下は Node.js で別途ホストする場合の手順です。GitHub Pages とは別に
 Node.js 24 と永続ディスクを備えたサーバーに `ranking-server.cjs` と `rank-data.js` を配置します。
 
 1. `node ranking-server.cjs` で起動します。標準では 127.0.0.1:8787 で待ち受けます。

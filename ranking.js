@@ -3,7 +3,7 @@
 (() => {
   const byId = id => document.getElementById(id);
   const status = byId("rankStatus"), join = byId("joinRanking"), form = byId("aliasForm");
-  const endpoint = byId("ranking").dataset.endpoint;
+  const endpoint = location.origin === "https://bwc-0xjj.github.io" ? byId("ranking").dataset.endpoint : "";
   const key = "study-rank-profile-v1";
   let profile;
   try {
