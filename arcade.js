@@ -8,13 +8,15 @@ function playArcade(deadline, finish) {
   const games = [
     ["そらのしま", playIslands, '<path fill="#82d951" d="M0 98h84v42H0zm138-26h82v68h-82z"/><path fill="#ac6548" d="M0 110h84v30H0zm138-26h82v56h-82z"/><circle cx="74" cy="53" r="24" fill="#ff6146"/><ellipse cx="79" cy="51" rx="18" ry="13" fill="#fff5dc"/><path d="M76 47v8m12-8v8" stroke="#162341" stroke-width="5"/><path fill="#ffe349" stroke="#d58916" stroke-width="3" d="m169 14 7 14 16 2-12 12 3 16-14-8-15 8 3-16-12-12 17-2z"/>'],
     ["えあわせ", playMemory, '<g transform="rotate(-13 78 70)"><rect x="38" y="21" width="78" height="98" rx="10" fill="#fff"/><circle cx="77" cy="70" r="23" fill="#ff5764"/></g><g transform="rotate(12 144 70)"><rect x="105" y="21" width="78" height="98" rx="10" fill="#fff"/><circle cx="144" cy="70" r="23" fill="#ff5764"/></g>'],
-    ["もぐらタッチ", playMoles, moleArt()]
+    ["もぐらタッチ", playMoles, moleArt()],
+    ...festivalGames
   ];
   const stages = 5;
   if (!progress.arcade || progress.arcade.deadline !== deadline) {
-    progress.arcade = {deadline, cleared:[0,0,0]};
+    progress.arcade = {deadline, cleared:[]};
   }
   const cleared = progress.arcade.cleared;
+  while (cleared.length < games.length) cleared.push(0);
   let controls, closed = false;
   function stop() {
     if (closed) return;

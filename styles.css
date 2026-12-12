@@ -552,7 +552,42 @@ body.playing { overflow: hidden; }
   margin-bottom: 12px;
 }
 .arcade-menu button:nth-child(2) svg { background: #aa9af9; }
-.arcade-menu button:last-child svg { background: #95df83; }
+.arcade-menu button:nth-child(3) svg { background: #95df83; }
+.islands .arcade-menu {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-template-rows: repeat(2,minmax(0,1fr));
+  height: min(96%, 640px);
+  width: min(98%, 980px);
+  gap: 16px;
+}
+.islands .arcade-menu button {
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  gap: 6px;
+  padding: 0 0 8px;
+}
+.islands .arcade-menu svg {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+}
+.festival { width: 100%; height: 100%; touch-action: none; }
+.islands .steer button { width: 42%; background: #2977ba; box-shadow: 0 5px #105288; }
+.islands .leap button { margin: auto; width: min(80%,420px); }
+@media (orientation:portrait) {
+  .islands .arcade-menu {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-rows: repeat(3,minmax(0,1fr));
+    height: min(96%,940px);
+    width: min(98%,720px);
+  }
+}
+@media (max-height: 450px), (max-width: 480px) {
+  .islands .arcade-menu { gap: 10px; }
+  .islands .arcade-menu button { font-size: 15px; gap: 2px; padding-bottom: 4px; }
+  .arcade-menu small { font-size: 12px; margin: 0; }
+}
 .pairs-board, .mole-board {
   width: min(98%, 78vh, 740px);
   height: min(96%, 78vh, 740px);
