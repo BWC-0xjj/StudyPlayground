@@ -15,13 +15,13 @@ const round = { answered: progress.correctCount || 0, total: 10 };
 let learnStep = { decimal: 1, fraction: 1, clock: 1 };
 
 const el = {
-  topicTabs: document.querySelector("#topicTabs"),
   gameArea: document.querySelector("#gameArea"),
   streak: document.querySelector("#streak"),
   stars: document.querySelector("#stars"),
   mastered: document.querySelector("#mastered"),
   learnMode: document.querySelector("#learnMode"),
   quizMode: document.querySelector("#quizMode"),
+  dailyGame: document.querySelector("#dailyGame"),
   matchMode: document.querySelector("#matchMode"),
   visualMode: document.querySelector("#visualMode"),
   reviewMode: document.querySelector("#reviewMode"),
@@ -244,7 +244,12 @@ function syncAchievedProgress(progressState = progress) {
 }
 
 function shuffle(items) {
-  return [...items].sort(() => Math.random() - 0.5);
+  const result = items.slice();
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = randomInt(0,i);
+    [result[i],result[j]] = [result[j],result[i]];
+  }
+  return result;
 }
 
 function flatMapItems(items, mapper) {
@@ -259,45 +264,17 @@ function topicMasteredCount(topic) {
 }
 
 function renderShell() {
+  updateGameButton();
   if (!topics.length) {
     el.gameArea.innerHTML = "<div class=\"empty-state\"><div>題材データがありません。</div></div>";
     return;
   }
-
-  el.topicTabs.innerHTML = topics.map((topic) => {
-    const active = topic.id === activeTopicId ? " active" : "";
-    return `<button class="tab${active}" data-topic="${escapeHtml(topic.id)}" type="button">${topicTitle(topic)}</button>`;
-  }).join("");
-  el.topicTabs.classList.toggle("is-hidden", !["match","visual"].includes(mode));
 
   el.streak.textContent = progress.streak;
   el.stars.textContent = progress.stars;
   el.mastered.textContent = Object.keys(progress.achieved).length;
   const reviewCount = progress.wrong.length;
   el.reviewMode.innerHTML = `ふくしゅう${reviewCount ? `<span class="review-count">${reviewCount}</span>` : ""}`;
-}
-
-function makeQuestion(topicId = activeTopicId, reviewOnly = false) {
-  const topic = topicById(topicId);
-  let facts = topic.facts;
-  if (reviewOnly) {
-    const wrongKeys = new Set(progress.wrong);
-    facts = facts.filter((fact) => wrongKeys.has(factKey(topic.id, fact)));
-  }
-
-  if (!facts.length) return null;
-
-  if (topic.id === "clock") return makeClockQuestion(topic, facts);
-
-  const fact = facts[Math.floor(Math.random() * facts.length)];
-  const reversed = Math.random() > 0.78;
-  const prompt = reversed ? `${fact[1]} = ?` : `${fact[0]} = ?`;
-  const answer = reversed ? fact[0] : fact[1];
-  const formula = `${fact[0]} = ${fact[1]}`;
-  const wrongPool = [...new Set(topic.facts.map(item => item[reversed ? 0 : 1]))].filter(x => x !== answer);
-  const choices = shuffle([answer, ...shuffle(wrongPool).slice(0, 3)]);
-
-  return { topic, fact, prompt, answer, choices, formula, hint: fact[2], key: factKey(topic.id, fact) };
 }
 
 function randomInt(min, max) {
@@ -550,7 +527,7 @@ function renderRoundProgress(topic) {
   return `
     <div class="progress-stack" aria-label="練習の進みぐあい">
       <div class="progress-line">
-        <span>ゲームまで あと ${round.total-round.answered} もん</span>
+        <span>ごほうびまで あと ${round.total-round.answered} もん</span>
         <strong>${round.answered}/${round.total}</strong>
       </div>
       <div class="meter big-meter"><span style="width:${roundPct}%"></span></div>
@@ -564,7 +541,7 @@ function renderRoundProgress(topic) {
 }
 
 function renderQuiz(reviewOnly = false) {
-  currentQuestion = nextStory(reviewOnly);
+  currentQuestion = nextStory(reviewOnly, mode === "visual");
   acceptingAnswer = true;
 
   if (!currentQuestion) {
@@ -620,7 +597,6 @@ function openLearnTopic(topicId) {
   learnStep[topicId] = learnStep[topicId] || 1;
   renderShell();
   mode = "learn";
-  el.topicTabs.classList.add("is-hidden");
   el.learnMode.classList.add("active");
   el.quizMode.classList.remove("active");
   el.matchMode.classList.remove("active");
@@ -898,139 +874,8 @@ function updateFractionLesson(count) {
   }
 }
 
-function visualScene(question) {
-  const topicId = question.topic.id;
-  const color = question.topic.color;
-  const factText = question.fact.join(" ");
-  let title = "絵で考えよう";
-  let subtitle = "答えは絵の中にはかかないよ";
-  let drawing = "";
-
-  if (topicId === "length") {
-    if (factText.includes("km")) {
-      title = "遠い道の長さ";
-      subtitle = "キロメートルは長い道で考える";
-      drawing = `<path d="M0 240c74-44 134-52 202-24s121 23 192-26 121-64 186-46v176H0z" fill="${color}" opacity=".22"/><path d="M58 280c112-92 206-55 286-102 55-32 100-50 168-36" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round"/><path d="M58 280c112-92 206-55 286-102 55-32 100-50 168-36" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="16 16"/><path d="M92 118l42-48 42 48zM388 94l54-62 54 62z" fill="${color}" opacity=".55"/>`;
-    } else if (factText.includes("mm")) {
-      title = "とても短い長さ";
-      subtitle = "ミリメートルは小さいめもりで見る";
-      drawing = `<rect x="72" y="168" width="430" height="44" rx="10" fill="#fff" stroke="${color}" stroke-width="5"/><path d="M102 168v44M132 168v24M162 168v44M192 168v24M222 168v44M252 168v24M282 168v44M312 168v24M342 168v44M372 168v24M402 168v44M432 168v24M462 168v44" stroke="${color}" stroke-width="4"/><path d="M116 126h260l52 28-52 28H116z" fill="#fff8e8" stroke="#f2b84b" stroke-width="5"/>`;
-    } else {
-      title = "身近な長さ";
-      subtitle = "メートルとセンチメートルをくらべる";
-      drawing = `<rect x="110" y="94" width="118" height="174" rx="14" fill="#fff" stroke="${color}" stroke-width="6"/><circle cx="198" cy="176" r="5" fill="${color}"/><rect x="302" y="110" width="44" height="156" rx="8" fill="#fff" stroke="#f2b84b" stroke-width="5"/><path d="M302 132h44M302 154h30M302 176h44M302 198h30M302 220h44M302 242h30" stroke="#f2b84b" stroke-width="4"/>`;
-    }
-  } else if (topicId === "weight") {
-    if (factText.includes("t")) {
-      title = "とても重いもの";
-      subtitle = "トンは車や大きな荷物で考える";
-      drawing = `<rect x="96" y="148" width="248" height="82" rx="10" fill="#fff" stroke="${color}" stroke-width="6"/><rect x="344" y="176" width="94" height="54" rx="8" fill="#fff" stroke="${color}" stroke-width="6"/><circle cx="162" cy="244" r="25" fill="${color}"/><circle cx="386" cy="244" r="25" fill="${color}"/><path d="M128 126h164v42H128z" fill="#f7fbfc" stroke="#f2b84b" stroke-width="5"/>`;
-    } else if (factText.includes("mg")) {
-      title = "小さな重さ";
-      subtitle = "ミリグラムは少しの粉や薬で考える";
-      drawing = `<path d="M290 102v98" stroke="${color}" stroke-width="8" stroke-linecap="round"/><path d="M170 142h240" stroke="${color}" stroke-width="8" stroke-linecap="round"/><path d="M210 142l-54 80h108zM370 142l-54 80h108z" fill="#fff" stroke="${color}" stroke-width="5"/><circle cx="208" cy="186" r="10" fill="#f2b84b"/><circle cx="232" cy="198" r="7" fill="#f2b84b"/><circle cx="346" cy="194" r="5" fill="#f2b84b"/>`;
-    } else {
-      title = "はかりで重さを見る";
-      subtitle = "キログラムとグラムをくらべる";
-      drawing = `<rect x="160" y="180" width="260" height="80" rx="18" fill="#fff" stroke="${color}" stroke-width="6"/><circle cx="290" cy="178" r="70" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M290 178l42-28" stroke="#31506b" stroke-width="8" stroke-linecap="round"/><path d="M206 116h82v50h-82zM318 126h58v40h-58z" fill="#fff8e8" stroke="#f2b84b" stroke-width="5"/>`;
-    }
-  } else if (topicId === "time") {
-    if (factText.includes("日")) {
-      title = "日の流れ";
-      subtitle = "日と時間は朝から夜までで考える";
-      drawing = `<circle cx="150" cy="150" r="54" fill="#f2b84b"/><path d="M402 108a58 58 0 1 0 52 96 72 72 0 1 1-52-96z" fill="${color}" opacity=".72"/><rect x="220" y="118" width="112" height="118" rx="12" fill="#fff" stroke="${color}" stroke-width="5"/><path d="M220 154h112M248 118v-24M304 118v-24" stroke="${color}" stroke-width="5" stroke-linecap="round"/>`;
-    } else if (factText.includes("時間")) {
-      title = "時計で考える";
-      subtitle = "時間は時計の大きなまとまり";
-      drawing = `<circle cx="290" cy="170" r="86" fill="#fff" stroke="${color}" stroke-width="8"/><path d="M290 112v62l48 34" fill="none" stroke="#31506b" stroke-width="9" stroke-linecap="round"/><path d="M290 74v28M290 238v28M194 170h28M358 170h28" stroke="#f2b84b" stroke-width="7" stroke-linecap="round"/>`;
-    } else {
-      title = "短い時間をはかる";
-      subtitle = "分と秒はストップウォッチで考える";
-      drawing = `<circle cx="290" cy="178" r="82" fill="#fff" stroke="${color}" stroke-width="8"/><rect x="258" y="68" width="64" height="32" rx="8" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M290 178v-52M290 178l38 32" stroke="#31506b" stroke-width="9" stroke-linecap="round"/><path d="M178 178h28M374 178h28M290 66v34" stroke="#f2b84b" stroke-width="7" stroke-linecap="round"/>`;
-    }
-  } else if (topicId === "capacity") {
-    if (factText.includes("kL")) {
-      title = "大きな水の入れもの";
-      subtitle = "キロリットルは大きなタンクで考える";
-      drawing = `<ellipse cx="290" cy="110" rx="128" ry="38" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M162 110v128c0 22 58 40 128 40s128-18 128-40V110" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M176 188c54 30 174 30 228 0v52c-46 32-184 32-228 0z" fill="${color}" opacity=".22"/>`;
-    } else if (factText.includes("mL")) {
-      title = "細かくはかる";
-      subtitle = "ミリリットルはめもりで考える";
-      drawing = `<path d="M210 88h160l-22 184H232z" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M236 224h108v46H242z" fill="${color}" opacity=".24"/><path d="M248 124h76M248 154h54M248 184h76M248 214h54" stroke="#f2b84b" stroke-width="5" stroke-linecap="round"/>`;
-    } else {
-      title = "飲みもののかさ";
-      subtitle = "リットルとデシリットルをくらべる";
-      drawing = `<path d="M152 102h98l-10 166h-78z" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M330 136h86v118a43 43 0 0 1-86 0z" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M416 168h38v56h-38" fill="none" stroke="${color}" stroke-width="6"/><path d="M162 206h78v62h-78zM336 214h74v58h-74z" fill="${color}" opacity=".22"/>`;
-    }
-  } else if (topicId === "area") {
-    if (factText.includes("ha") || factText.includes("km²") || factText.includes("a")) {
-      title = "広い土地の面積";
-      subtitle = "畑や公園の広さで考える";
-      drawing = `<path d="M62 246l170-118 292 86-176 76z" fill="${color}" opacity=".25" stroke="${color}" stroke-width="5"/><path d="M140 226l168-66M222 264l170-76M232 128l116 160M328 158l116 96" stroke="#fff" stroke-width="5"/><path d="M96 118h78v70H96zM404 92h88v78h-88z" fill="#fff8e8" stroke="#f2b84b" stroke-width="5"/>`;
-    } else {
-      title = "正方形で広さを見る";
-      subtitle = "小さいますをしきつめて考える";
-      drawing = `<rect x="150" y="96" width="280" height="180" rx="8" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M206 96v180M262 96v180M318 96v180M374 96v180M150 141h280M150 186h280M150 231h280" stroke="${color}" stroke-width="4" opacity=".55"/>`;
-    }
-  } else if (topicId === "volume") {
-    title = "箱の中の大きさ";
-    subtitle = "小さい立方体をつめて考える";
-    drawing = `<path d="M190 142l100-58 100 58-100 58z" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M190 142v92l100 58 100-58v-92" fill="none" stroke="${color}" stroke-width="6"/><path d="M290 200v92M232 166l100-58M252 178l100-58M212 154l100-58M230 256l100-58M270 280l100-58" stroke="${color}" stroke-width="4" opacity=".52"/><path d="M190 190l100 58 100-58" stroke="#f2b84b" stroke-width="5" opacity=".75"/>`;
-  } else if (topicId === "decimal") {
-    title = "小数をめもりで見る";
-    subtitle = "1 を 10 こにわけると 0.1 ずつ";
-    drawing = `<rect x="80" y="134" width="420" height="64" rx="12" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M122 134v64M164 134v64M206 134v64M248 134v64M290 134v64M332 134v64M374 134v64M416 134v64M458 134v64" stroke="${color}" stroke-width="4" opacity=".62"/><path d="M80 134h168v64H92a12 12 0 0 1-12-12z" fill="${color}" opacity=".22"/><circle cx="164" cy="244" r="24" fill="#fff8e8" stroke="#f2b84b" stroke-width="5"/><circle cx="290" cy="244" r="24" fill="#fff8e8" stroke="#f2b84b" stroke-width="5"/><circle cx="416" cy="244" r="24" fill="#fff8e8" stroke="#f2b84b" stroke-width="5"/>`;
-  } else if (topicId === "fraction") {
-    title = "分数を形で見る";
-    subtitle = "同じ大きさにわけたうちのいくつか";
-    drawing = `<circle cx="190" cy="174" r="82" fill="#fff" stroke="${color}" stroke-width="7"/><path d="M190 174L190 92A82 82 0 0 1 272 174z" fill="${color}" opacity=".28" stroke="${color}" stroke-width="4"/><path d="M190 92v164M108 174h164" stroke="${color}" stroke-width="4" opacity=".55"/><rect x="340" y="100" width="128" height="128" rx="10" fill="#fff" stroke="${color}" stroke-width="6"/><path d="M404 100v128M340 164h128" stroke="${color}" stroke-width="4" opacity=".62"/><path d="M340 100h64v64h-64zM404 164h64v64h-64z" fill="#f2b84b" opacity=".26"/>`;
-  } else {
-    drawing = `<circle cx="290" cy="176" r="86" fill="#fff" stroke="${color}" stroke-width="7"/><path d="M224 176h132" stroke="#f2b84b" stroke-width="10" stroke-linecap="round"/><path d="M356 176l-24-18v36z" fill="#f2b84b"/>`;
-  }
-
-  const titleText = escapeHtml(title);
-  const subtitleText = escapeHtml(subtitle);
-
-  return `
-    <div class="unit-picture" style="--picture-color:${color}">
-      <svg viewBox="0 0 580 320" role="img" aria-label="${titleText}">
-        <rect x="0" y="0" width="580" height="320" rx="18" fill="#f7fbfc"/>
-        <circle cx="64" cy="56" r="48" fill="${color}" opacity=".14"/>
-        <circle cx="522" cy="268" r="64" fill="#f2b84b" opacity=".14"/>
-        <text x="34" y="48" font-size="23" font-weight="900" fill="#21303d">${titleText}</text>
-        <text x="34" y="78" font-size="16" font-weight="800" fill="#627182">${subtitleText}</text>
-        ${drawing}
-      </svg>
-    </div>
-  `;
-}
-
 function renderVisualQuiz() {
-  currentQuestion = makeQuestion(activeTopicId, false);
-  acceptingAnswer = true;
-
-  if (!currentQuestion) {
-    el.gameArea.innerHTML = "<div class=\"empty-state\"><div>絵で見る問題がありません。</div></div>";
-    return;
-  }
-
-  el.gameArea.innerHTML = `
-    <div class="visual-layout">
-      <div class="visual-panel">
-        <div class="topic-label" style="background:${currentQuestion.topic.color}22;color:${currentQuestion.topic.color}">
-          ${topicTitle(currentQuestion.topic)}
-        </div>
-        ${visualScene(currentQuestion)}
-        ${renderRoundProgress(currentQuestion.topic)}
-      </div>
-      <div class="feedback-panel choice-panel">
-        <div class="big-result">${renderUnitText(currentQuestion.prompt)}</div>
-        <div class="choices">
-          ${currentQuestion.choices.map((choice) => `<button class="answer-button" data-answer="${escapeHtml(choice)}" type="button">${renderUnitText(choice)}</button>`).join("")}
-        </div>
-      </div>
-    </div>
-  `;
+  renderQuiz();
 }
 
 function normalizeAnswer(value) {
@@ -1057,6 +902,10 @@ function answerQuestion(value) {
 
   const day = todayDailyProgress();
   if (mode === "quiz" && day.deck) day.deck.shift();
+  if (mode === "review" && !isCorrect) {
+    progress.wrong = progress.wrong.filter(k => k !== currentQuestion.key);
+    progress.wrong.push(currentQuestion.key);
+  }
   if (isCorrect) {
     day.count = (day.count || 0) + 1;
     progress.wrong = progress.wrong.filter(k => k !== currentQuestion.key);
@@ -1186,12 +1035,47 @@ function showAnswerDialog(isCorrect, selectedAnswer) {
   dialog.querySelector(".next-question, [data-play-reward]").focus();
 }
 
-function startRewardGame() {
-  if (round.answered !== round.total && !(progress.playUntil > Date.now())) return;
+const playDuration = 10 * 60 * 1000;
+const dailyGameKey = storageKey + "-free-game";
+let freeGame = {};
+
+function dailyDeadline() {
+  // Read on entry too, so another tab cannot restart today's free session.
+  try {
+    freeGame = JSON.parse(localStorage.getItem(dailyGameKey) || "{}") || {};
+  } catch { /* Keep the in-memory session when storage is blocked. */ }
+  return freeGame.day === todayKey() ? freeGame.until : 0;
+}
+
+function updateGameButton() {
+  if (mode === "reward" && document.querySelector(".islands")) return;
+  const until = dailyDeadline();
+  const seconds = Math.ceil((until - Date.now()) / 1000);
+  el.dailyGame.disabled = !!until && seconds <= 0;
+  const title = !until ? "ゲーム 10分" : seconds > 0
+    ? `ゲーム ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`
+    : `ゲーム あと${round.total-round.answered}もん`;
+  if (el.dailyGame.textContent !== title) el.dailyGame.textContent = title;
+}
+
+function startRewardGame(daily = false) {
+  if (mode === "reward") return;
+  if (daily) {
+    let until = dailyDeadline();
+    if (until && until <= Date.now()) return updateGameButton();
+    if (!until) {
+      until = Date.now() + playDuration;
+      freeGame = {day: todayKey(), until};
+      try { localStorage.setItem(dailyGameKey, JSON.stringify(freeGame)); }
+      catch { /* The current page still enforces the timer. */ }
+    }
+    progress.playUntil = until;
+  } else if (round.answered === round.total) {
+    progress.playUntil = Date.now() + playDuration;
+    round.answered = 0;
+  } else if (!(progress.playUntil > Date.now())) return;
   const dialog = document.querySelector(".answer-dialog-backdrop");
   if (dialog) dialog.remove();
-  if (round.answered === round.total) progress.playUntil = Date.now() + 600000;
-  round.answered = 0;
   saveProgress();
   mode = "reward";
   acceptingAnswer = false;
@@ -1212,15 +1096,12 @@ function closeAnswerDialog() {
 }
 
 function renderMatch() {
-  const topic = topicById(activeTopicId);
-  matchPairs = uniqueMatchFacts(topic).slice(0, 4).map((fact, index) => ({
-    id: `${topic.id}-${index}`,
-    left: fact[0],
-    right: fact[1],
-    hint: fact[2],
-    key: factKey(topic.id, fact),
-    matched: false
-  }));
+  const pool = shuffle(topics.filter(t => ["length","weight","time","capacity"].includes(t.id)));
+  matchPairs = pool.map(topic => {
+    const fact = shuffle(topic.facts.filter(f => !/mg|kL/.test(f.join(" "))))[0];
+    return {id: topic.id, left: fact[0], right: fact[1], hint: fact[2],
+      key: factKey(topic.id, fact), matched: false};
+  });
   matchCards = shuffle(flatMapItems(matchPairs, (pair) => [
     { id: `${pair.id}-left`, pairId: pair.id, text: pair.left },
     { id: `${pair.id}-right`, pairId: pair.id, text: pair.right }
@@ -1277,7 +1158,7 @@ function handleMatch(card) {
     selectedMatch = null;
     const done = matchPairs.every((item) => item.matched);
     renderMatchBoard(done ? "<ruby>全部<rt>ぜんぶ</rt></ruby>ペアになったよ！" : renderUnitText(pair.hint));
-    if (done) setTimeout(renderMatch, 1300);
+    if (done) setTimeout(() => { if (mode === "match") renderMatch(); }, 1300);
   } else {
     progress.streak = 0;
     saveProgress();
@@ -1285,14 +1166,13 @@ function handleMatch(card) {
     selectedMatch.classList.remove("selected");
     selectedMatch = null;
     card.classList.add("selected");
-    setTimeout(() => renderMatchBoard("この2まいはペアではないよ。もう<ruby>一度<rt>いちど</rt></ruby>ためそう。"), 450);
+    setTimeout(() => mode === "match" && renderMatchBoard("この2まいはペアではないよ。もう<ruby>一度<rt>いちど</rt></ruby>ためそう。"), 450);
   }
 }
 
 function setMode(nextMode) {
   if (mode === "reward" && document.querySelector(".islands")) return;
   mode = nextMode;
-  el.topicTabs.classList.toggle("is-hidden", !["match","visual"].includes(mode));
   el.learnMode.classList.toggle("active", mode === "learn");
   el.quizMode.classList.toggle("active", mode === "quiz");
   el.matchMode.classList.toggle("active", mode === "match");
@@ -1304,14 +1184,6 @@ function setMode(nextMode) {
   else if (mode === "visual") renderVisualQuiz();
   else renderQuiz(mode === "review");
 }
-
-el.topicTabs.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-topic]");
-  if (!button) return;
-  activeTopicId = button.dataset.topic;
-  renderShell();
-  setMode(mode);
-});
 
 el.gameArea.addEventListener("click", (event) => {
   const learnTopic = event.target.closest("[data-learn-topic]");
@@ -1388,6 +1260,9 @@ document.body.addEventListener("keydown", (event) => {
 
 el.learnMode.addEventListener("click", () => setMode("learn"));
 el.quizMode.addEventListener("click", () => setMode("quiz"));
+el.dailyGame.addEventListener("click", () => startRewardGame(true));
+setInterval(updateGameButton, 1000);
+window.addEventListener("pageshow", updateGameButton);
 el.matchMode.addEventListener("click", () => setMode("match"));
 el.visualMode.addEventListener("click", () => setMode("visual"));
 el.reviewMode.addEventListener("click", () => setMode("review"));
