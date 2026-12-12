@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="小学生のための算数トレーニング" />
     <title>算数トレーニング</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=12h" />
   </head>
   <body>
     <main class="app-shell">
@@ -67,10 +67,9 @@
           <div class="tabs" id="topicTabs" role="tablist" aria-label="テーマを選ぶ"></div>
           <div class="mode-buttons" aria-label="あそび方を選ぶ">
             <button id="learnMode" class="mode" type="button">まなぶ</button>
-            <button id="quizMode" class="mode active" type="button">はやおし</button>
+            <button id="quizMode" class="mode active" type="button">まいにち</button>
             <button id="matchMode" class="mode" type="button">ペア</button>
             <button id="visualMode" class="mode" type="button">えで<ruby>見<rt>み</rt></ruby>る</button>
-            <button id="dailyMode" class="mode" type="button"><ruby>毎日<rt>まいにち</rt></ruby></button>
             <button id="reviewMode" class="mode" type="button"><ruby>復習<rt>ふくしゅう</rt></ruby></button>
           </div>
         </div>
@@ -82,6 +81,10 @@
 
     <script src="./content/units.js"></script>
     <script src="./assets/audio/bgm/manifest.js"></script>
-    <script src="./app.js?v=20261211"></script>
+    <script src="./assets/matter.min.js"></script>
+    <script src="./arcade.js?v=12h"></script>
+    <script src="./islands.js?v=12h"></script>
+    <script src="./practice.js?v=12g"></script>
+    <script src="./app.js?v=12h"></script>
   </body>
 </html>

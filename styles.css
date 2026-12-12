@@ -429,199 +429,141 @@ h2 {
   justify-content: center;
 }
 
-.reward-game {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: clamp(24px, 6vw, 52px);
-  text-align: center;
-  background: linear-gradient(145deg, #fff8df, #fff);
-  border: 2px solid #f2c861;
-  border-radius: 18px;
-}
-
-.reward-game h2,
-.reward-game p {
-  margin: 0;
-}
-
-.reward-label {
-  background: #fff0bd;
-  color: #8a6417;
-}
-
-.reward-progress {
+.fruit-row {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  color: #8a6417;
+  gap: 8px;
+  align-items: center;
+  font-weight: bold;
 }
-
-.reward-progress strong {
-  font-size: 34px;
-}
-
-.reward-stars {
+.fruit-row span { height: 16px; background: #ea605f; }
+.fruit-row:nth-of-type(3) span { background: #3985d9; }
+.fruit-row:nth-of-type(4) span { background: #ffc538; }
+body.playing { overflow: hidden; }
+.playing main { display: none; }
+.islands {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
   display: grid;
-  grid-template-columns: repeat(5, minmax(48px, 1fr));
-  gap: 12px;
-  width: min(100%, 430px);
+  grid-template-rows: auto minmax(0,1fr) auto;
+  justify-items: center;
+  align-items: center;
+  background: #152441;
+  color: white;
+  padding: 6px 8px;
+  padding-bottom: max(8px,env(safe-area-inset-bottom));
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-
-.reward-star {
-  aspect-ratio: 1;
-  border: 2px solid #f2c861;
-  border-radius: 12px;
-  background: #fff;
-  color: #f0b52e;
-  font-size: 34px;
-  line-height: 1;
-  cursor: pointer;
-  transition: transform 160ms ease, background 160ms ease;
+.islands canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: auto;
 }
-
-.reward-star:hover,
-.reward-star:focus-visible {
-  transform: translateY(-3px) scale(1.04);
-}
-
-.reward-star.collected {
-  background: #fff0bd;
-}
-
-.reward-complete {
-  min-height: 360px;
-}
-
-.reward-challenge {
-  min-height: 360px;
-}
-
-.reward-game-head {
+.islands header, .islands footer {
+  width: min(100%,1100px);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(100%, 620px);
-}
-
-.shop-scene {
-  width: min(100%, 620px);
-  padding: 14px;
-  border: 2px solid #e8b84f;
-  border-radius: 14px;
-  background: #fffdf4;
-}
-
-.shop-awning {
-  padding: 8px 12px;
-  border-radius: 10px 10px 4px 4px;
-  background: #ee8f5b;
-  color: #fff;
-  font-weight: 900;
-}
-
-.shop-shelf {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 12px;
+  padding: 6px 0;
 }
-
-.shop-item {
-  display: grid;
-  gap: 4px;
-  min-height: 94px;
-  align-content: center;
-  padding: 8px;
-  border: 2px solid #d8e4ee;
-  border-radius: 10px;
-  background: #fff;
+.islands header { justify-content: space-between; }
+.islands b { color: #ffe667; }
+.islands time { font: bold 22px monospace; }
+.islands button {
+  color: white;
+  background: #354e78;
+  border: none;
+  border-radius: 16px;
+  font-weight: bold;
+  padding: 10px;
+  touch-action: none;
 }
-
-.shop-item strong {
-  color: #31506b;
-  font-size: 18px;
+.islands footer button {
+  background: #2977ba;
+  box-shadow: 0 5px #105288;
+  width: min(22%,100px);
+  min-height: clamp(48px,10vh,92px);
+  font-size: 24px;
 }
-
-.shop-item small {
-  color: #8a6417;
-  font-weight: 900;
-}
-
-.coin-purse {
-  margin-top: 12px;
-  color: #31506b;
-  font-size: 16px;
-  font-weight: 900;
-}
-
-.reward-step {
-  color: #8a6417;
-  font-weight: 900;
-}
-
-.reward-prompt {
-  max-width: 620px;
-  font-size: clamp(20px, 3vw, 30px);
-  font-weight: 900;
-  line-height: 1.55;
-}
-
-.reward-message {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #fff;
-  color: #8a6417;
-  font-weight: 800;
-}
-
-.reward-choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(130px, 1fr));
-  gap: 12px;
-  width: min(100%, 520px);
-}
-
-.reward-choice {
-  min-height: 64px;
-  padding: 12px 16px;
-  border: 2px solid #e8b84f;
-  border-radius: 12px;
-  background: #fff;
-  color: #5f481d;
+.islands footer button:last-child {
+  margin-left: auto;
+  width: min(42%,200px);
+  background: #e94b44;
+  box-shadow: 0 5px #a63133;
   font-size: 20px;
-  font-weight: 900;
-  cursor: pointer;
 }
-
-.reward-choice:hover,
-.reward-choice:focus-visible {
-  background: #fff0bd;
-  transform: translateY(-2px);
+.islands button:active { transform: translateY(4px); box-shadow: none; }
+.arcade-menu, .pairs-board, .mole-board {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 980px);
+  max-height: 100%;
+  grid-template-columns: repeat(3,minmax(0,1fr));
 }
-
-@media (max-width: 560px) {
-  .reward-game-head {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .shop-shelf {
-    gap: 6px;
-  }
-
-  .shop-item {
-    min-height: 82px;
-    padding: 6px 4px;
-    font-size: 13px;
-  }
-
-  .shop-item strong {
-    font-size: 15px;
-  }
+.arcade-menu button {
+  background: #fff;
+  color: #152441;
+  padding: 0 0 14px;
+  overflow: hidden;
+  font-size: 21px;
+  box-shadow: 0 6px #899ecc;
+}
+.arcade-menu svg {
+  display: block;
+  width: 100%;
+  background: #86dafa;
+  margin-bottom: 12px;
+}
+.arcade-menu button:nth-child(2) svg { background: #aa9af9; }
+.arcade-menu button:last-child svg { background: #95df83; }
+.pairs-board, .mole-board {
+  width: min(98%, 78vh, 740px);
+  height: min(96%, 78vh, 740px);
+  grid-auto-rows: minmax(0,1fr);
+}
+.pairs-board { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.pairs-board button {
+  border: 3px solid #91bcff;
+  background: #285daf;
+  font-size: 38px;
+  padding: 0;
+  line-height: 1;
+}
+.pairs-board button:disabled {
+  background: white;
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+  opacity: 1;
+}
+.pairs-board .found:disabled { background: #c6ffdf; border-color: #55ca91; }
+.mole-board {
+  border-radius: 24px;
+  background: #a7df74;
+  gap: 0;
+}
+.mole-board button { background: transparent; padding: 0; }
+.mole-board svg { width: 100%; height: 100%; pointer-events: none; }
+.mole-board .mole { opacity: 0; transform: translateY(26px); }
+.mole-board .up .mole { opacity: 1; transform: none; transition: transform .12s; }
+@media (orientation: portrait) {
+  .arcade-menu { grid-template-columns: 1fr; width: min(100%,520px); }
+  .arcade-menu button { display: flex; align-items: center; gap: 6%; padding: 0; font-size: 18px; }
+  .arcade-menu svg { width: 46%; margin: 0; max-height: 23vh; }
+}
+@media (max-width: 540px), (max-height: 480px) {
+  .islands header { flex-wrap: wrap; font-size: 13px; gap: 3px; }
+  .islands time { font-size: 16px; }
+  .islands header button { font-size: 12px; padding: 10px 6px; }
+  .pairs-board { gap: 5px; }
+  .pairs-board button { font-size: 26px; }
+  .arcade-menu button { font-size: 16px; }
+}
+@media(max-width:420px) {
+  .islands header { font-size: 13px; gap: 3px; }
 }
 
 .lesson-cards {

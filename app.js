@@ -11,11 +11,7 @@ let acceptingAnswer = true;
 let selectedMatch = null;
 let matchPairs = [];
 let matchCards = [];
-let round = { answered: 0, total: 10 };
-let rewardGame = { step: 0, total: 3, cleared: false, question: null, message: "" };
-let dailyQuestion = null;
-let dailyOperation = "multiply";
-let dailySettings = { multiplyDigits: "2x2", divisorDigits: 1 };
+const round = { answered: progress.correctCount || 0, total: 10 };
 let learnStep = { decimal: 1, fraction: 1, clock: 1 };
 
 const el = {
@@ -28,7 +24,6 @@ const el = {
   quizMode: document.querySelector("#quizMode"),
   matchMode: document.querySelector("#matchMode"),
   visualMode: document.querySelector("#visualMode"),
-  dailyMode: document.querySelector("#dailyMode"),
   reviewMode: document.querySelector("#reviewMode"),
   bgmToggle: document.querySelector("#bgmToggle")
 };
@@ -51,7 +46,7 @@ function loadProgress() {
       ...stored,
       mastered: stored.mastered || fallback.mastered,
       achieved: stored.achieved || fallback.achieved,
-      wrong: stored.wrong || fallback.wrong,
+      wrong: (stored.wrong || []).filter(k => skills.some(id => skillKey(id) === k)),
       daily: stored.daily || fallback.daily
     };
     syncAchievedProgress(merged);
@@ -62,7 +57,9 @@ function loadProgress() {
 }
 
 function saveProgress() {
-  localStorage.setItem(storageKey, JSON.stringify(progress));
+  progress.correctCount = round.answered;
+  try { localStorage.setItem(storageKey, JSON.stringify(progress)); }
+  catch { console.warn("このブラウザでは きろくを ほぞんできません。"); }
 }
 
 async function loadLocalBgmTracks() {
@@ -220,7 +217,7 @@ function todayKey() {
 function todayDailyProgress() {
   const key = todayKey();
   progress.daily = progress.daily || {};
-  progress.daily[key] = progress.daily[key] || { multiply: false, divide: false };
+  progress.daily[key] = progress.daily[key] || {};
   return progress.daily[key];
 }
 
@@ -271,16 +268,13 @@ function renderShell() {
     const active = topic.id === activeTopicId ? " active" : "";
     return `<button class="tab${active}" data-topic="${escapeHtml(topic.id)}" type="button">${topicTitle(topic)}</button>`;
   }).join("");
-  el.topicTabs.classList.toggle("is-hidden", mode === "quiz");
+  el.topicTabs.classList.toggle("is-hidden", !["match","visual"].includes(mode));
 
   el.streak.textContent = progress.streak;
   el.stars.textContent = progress.stars;
-  el.mastered.textContent = topics.reduce((total, topic) => total + topicMasteredCount(topic), 0);
+  el.mastered.textContent = Object.keys(progress.achieved).length;
   const reviewCount = progress.wrong.length;
-  el.reviewMode.innerHTML = `<ruby>復習<rt>ふくしゅう</rt></ruby>${reviewCount ? `<span class="review-count">${reviewCount}</span>` : ""}`;
-  const dailyDone = todayDailyProgress();
-  const dailyCount = Number(dailyDone.multiply) + Number(dailyDone.divide);
-  el.dailyMode.innerHTML = `<ruby>毎日<rt>まいにち</rt></ruby>${dailyCount ? `<span class="daily-count">${dailyCount}/2</span>` : ""}`;
+  el.reviewMode.innerHTML = `ふくしゅう${reviewCount ? `<span class="review-count">${reviewCount}</span>` : ""}`;
 }
 
 function makeQuestion(topicId = activeTopicId, reviewOnly = false) {
@@ -300,118 +294,10 @@ function makeQuestion(topicId = activeTopicId, reviewOnly = false) {
   const prompt = reversed ? `${fact[1]} = ?` : `${fact[0]} = ?`;
   const answer = reversed ? fact[0] : fact[1];
   const formula = `${fact[0]} = ${fact[1]}`;
-  const wrongPool = topic.facts
-    .reduce((result, item) => result.concat([item[0], item[1]]), [])
-    .filter((value) => value !== answer && value !== (reversed ? fact[1] : fact[0]));
+  const wrongPool = [...new Set(topic.facts.map(item => item[reversed ? 0 : 1]))].filter(x => x !== answer);
   const choices = shuffle([answer, ...shuffle(wrongPool).slice(0, 3)]);
 
   return { topic, fact, prompt, answer, choices, formula, hint: fact[2], key: factKey(topic.id, fact) };
-}
-
-function makeApplicationQuestion(topicId = activeTopicId, reviewOnly = false) {
-  if (topicId === "all") {
-    const wrongKeys = reviewOnly ? new Set(progress.wrong) : null;
-    const candidates = flatMapItems(topics, (topic) => topic.facts
-      .filter((fact) => !wrongKeys || wrongKeys.has(factKey(topic.id, fact)))
-      .map((fact) => ({ topic, fact })));
-    if (!candidates.length) return null;
-    const selected = candidates[Math.floor(Math.random() * candidates.length)];
-    if (selected.topic.id === "clock") {
-      const question = makeClockQuestion(selected.topic, [selected.fact]);
-      return {
-        ...question,
-        prompt: addClockReadings(`お出（で）かけの途中（とちゅう）で時計（とけい）を見（み）ました。${question.prompt}`),
-        application: true
-      };
-    }
-    const base = makeFactQuestion(selected.topic, selected.fact, false);
-    return { ...base, prompt: applicationPrompt(selected.topic, selected.fact), application: true };
-  }
-
-  const topic = topicById(topicId);
-  if (!topic) return null;
-
-  if (topic.id === "clock") {
-    const question = makeQuestion(topicId, reviewOnly);
-    if (!question) return null;
-    return {
-      ...question,
-      prompt: addClockReadings(`お出（で）かけの途中（とちゅう）で時計（とけい）を見（み）ました。${question.prompt}`),
-      application: true
-    };
-  }
-
-  const wrongKeys = reviewOnly ? new Set(progress.wrong) : null;
-  const facts = wrongKeys ? topic.facts.filter((fact) => wrongKeys.has(factKey(topic.id, fact))) : topic.facts;
-  if (!facts.length) return null;
-  const fact = facts[Math.floor(Math.random() * facts.length)];
-  const base = makeFactQuestion(topic, fact, false);
-
-  return {
-    ...base,
-    prompt: applicationPrompt(topic, fact),
-    application: true
-  };
-}
-
-function makeFactQuestion(topic, fact, reversed = Math.random() > 0.78) {
-  const prompt = reversed ? `${fact[1]} = ?` : `${fact[0]} = ?`;
-  const answer = reversed ? fact[0] : fact[1];
-  const formula = `${fact[0]} = ${fact[1]}`;
-  const wrongPool = topic.facts
-    .reduce((result, item) => result.concat([item[0], item[1]]), [])
-    .filter((value) => value !== answer && value !== (reversed ? fact[1] : fact[0]));
-  const choices = shuffle([answer, ...shuffle(wrongPool).slice(0, 3)]);
-
-  return { topic, fact, prompt, answer, choices, formula, hint: fact[2], key: factKey(topic.id, fact) };
-}
-
-function applicationPrompt(topic, fact) {
-  const [from, to] = fact;
-  const operationMatch = from.match(/^(\d+(?:\.\d+)?)\s*([+-])\s*(\d+(?:\.\d+)?)$/);
-  const targetUnit = unitLabel(to);
-
-  if (topic.id === "length") return `遠足（えんそく）の道（みち）は ${from} です。${targetUnit} で表（あらわ）すと何（なん）ですか？`;
-  if (topic.id === "weight") return `店（みせ）に届（とど）いた荷物（にもつ）は ${from} です。${targetUnit} にすると何（なん）ですか？`;
-  if (topic.id === "time") return `映画（えいが）を見（み）る時間（じかん）は ${from} です。${targetUnit} にすると何（なん）ですか？`;
-  if (topic.id === "capacity") return `水筒（すいとう）に入（はい）る水（みず）の量（りょう）は ${from} です。${targetUnit} で表（あらわ）すと何（なん）ですか？`;
-  if (topic.id === "area") return `畑（はたけ）の広（ひろ）さは ${from} です。${targetUnit} にすると何（なん）ですか？`;
-  if (topic.id === "volume") return `箱（はこ）の大（おお）きさは ${from} です。${targetUnit} で表（あらわ）すと何（なん）ですか？`;
-
-  if (topic.id === "decimal") {
-    if (operationMatch) {
-      const [, left, operator, right] = operationMatch;
-      const verb = operator === "+" ? `${right} L のジュースを足（た）しました` : `${right} L 飲（の）みました`;
-      return `水筒（すいとう）に ${left} L 入（はい）っています。${verb}。今（いま）は何（なん）L ですか？`;
-    }
-    return `リボンの長（なが）さは ${from} m です。分数（ぶんすう）で表（あらわ）すと、どれですか？`;
-  }
-
-  if (topic.id === "fraction") {
-    if (from.includes("+")) return `ピザを ${from.split("+")[0].trim()} と ${from.split("+")[1].trim()} だけ食（た）べました。全部（ぜんぶ）で何（なん）こぶんですか？`;
-    if (from.includes("-")) return `ケーキが ${from.split("-")[0].trim()} こぶんあり、そのうち ${from.split("-")[1].trim()} こぶん食（た）べました。残（のこ）りは何（なん）こぶんですか？`;
-    return `クッキーを同（おな）じ大（おお）きさに分（わ）けました。${from} は、全体（ぜんたい）のどれくらいですか？`;
-  }
-
-  return `${from} を使う場面です。${to} にすると何ですか？`;
-}
-
-function unitLabel(value) {
-  const match = String(value).match(/([A-Za-z]+(?:[²³])?)$/);
-  return match ? match[1] : "別（べつ）の単位（たんい）";
-}
-
-function addClockReadings(prompt) {
-  return prompt
-    .replace(/時こく/g, "時刻（じこく）")
-    .replace(/時間/g, "時間（じかん）")
-    .replace(/午前/g, "午前（ごぜん）")
-    .replace(/午後/g, "午後（ごご）")
-    .replace(/分後/g, "分（ふん）後（ご）")
-    .replace(/分前/g, "分（ふん）前（まえ）")
-    .replace(/なんじ/g, "何時（なんじ）")
-    .replace(/なんぷん/g, "何分（なんぷん）")
-    .replace(/なんびょう/g, "何秒（なんびょう）");
 }
 
 function randomInt(min, max) {
@@ -657,22 +543,19 @@ function makeClockQuestion(topic, availableFacts) {
 
 function renderRoundProgress(topic) {
   const roundPct = Math.round((round.answered / round.total) * 100);
-  const mixed = !topic;
-  const mastered = mixed
-    ? topics.reduce((total, item) => total + topicMasteredCount(item), 0)
-    : topicMasteredCount(topic);
-  const totalFacts = mixed ? topics.reduce((total, item) => total + item.facts.length, 0) : topic.facts.length;
-  const topicPct = Math.round((mastered / totalFacts) * 100);
+  const mastered = skills.filter(id => progress.achieved[skillKey(id)]).length;
+  const totalFacts = skills.length;
+  const topicPct = Math.round(mastered / totalFacts * 100);
 
   return `
     <div class="progress-stack" aria-label="練習の進みぐあい">
       <div class="progress-line">
-        <span><ruby>今日<rt>きょう</rt></ruby>のチャレンジ</span>
+        <span>ゲームまで あと ${round.total-round.answered} もん</span>
         <strong>${round.answered}/${round.total}</strong>
       </div>
       <div class="meter big-meter"><span style="width:${roundPct}%"></span></div>
       <div class="progress-line quiet">
-        <span>${mixed ? "学習マップ全体" : "このテーマ"}</span>
+        <span>まいにちの わざ</span>
         <strong>${mastered}/${totalFacts} こ <ruby>習得<rt>しゅうとく</rt></ruby></strong>
       </div>
       <div class="meter small-meter"><span style="width:${topicPct}%; background:${topic ? topic.color : "#f2b84b"}"></span></div>
@@ -681,13 +564,13 @@ function renderRoundProgress(topic) {
 }
 
 function renderQuiz(reviewOnly = false) {
-  currentQuestion = makeApplicationQuestion("all", reviewOnly);
+  currentQuestion = nextStory(reviewOnly);
   acceptingAnswer = true;
 
   if (!currentQuestion) {
     el.gameArea.innerHTML = `
       <div class="empty-state">
-        <div><ruby>復習<rt>ふくしゅう</rt></ruby>する<ruby>問題<rt>もんだい</rt></ruby>はありません。はやおしで<ruby>新<rt>あたら</rt></ruby>しい<ruby>問題<rt>もんだい</rt></ruby>にチャレンジしよう。</div>
+        <div><ruby>復習<rt>ふくしゅう</rt></ruby>する<ruby>問題<rt>もんだい</rt></ruby>はありません。まいにちで<ruby>新<rt>あたら</rt></ruby>しい<ruby>問題<rt>もんだい</rt></ruby>にチャレンジしよう。</div>
       </div>
     `;
     return;
@@ -697,7 +580,7 @@ function renderQuiz(reviewOnly = false) {
     <div class="quiz-layout choice-only">
       <div class="question-panel">
         <div class="topic-label story-label" style="background:#fff0bd;color:#8a6417">
-          おはなし問題
+          おはなしもんだい · きょう ${todayDailyProgress().count || 0} もん
         </div>
         ${currentQuestion.visual || ""}
         <div class="question-text">${renderUnitText(currentQuestion.prompt)}</div>
@@ -737,12 +620,12 @@ function openLearnTopic(topicId) {
   learnStep[topicId] = learnStep[topicId] || 1;
   renderShell();
   mode = "learn";
-  el.topicTabs.classList.remove("is-hidden");
+  el.topicTabs.classList.add("is-hidden");
   el.learnMode.classList.add("active");
   el.quizMode.classList.remove("active");
   el.matchMode.classList.remove("active");
   el.visualMode.classList.remove("active");
-  el.dailyMode.classList.remove("active");
+
   el.reviewMode.classList.remove("active");
   if (topicId === "fraction") renderFractionLesson(topicById("fraction"));
   else if (topicId === "clock") renderClockLesson(topicById("clock"));
@@ -1150,130 +1033,6 @@ function renderVisualQuiz() {
   `;
 }
 
-function randomInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function numberByDigits(digits) {
-  if (digits === 3) return randomInt(100, 999);
-  return randomInt(10, 99);
-}
-
-function choiceNumbers(answer) {
-  const options = new Set([answer]);
-  const spread = Math.max(6, Math.round(Math.abs(answer) * 0.12));
-  while (options.size < 4) {
-    const offset = randomInt(-spread, spread);
-    const candidate = answer + offset || answer + randomInt(2, 9);
-    if (candidate > 0 && candidate !== answer) options.add(candidate);
-  }
-  return shuffle([...options]).map(String);
-}
-
-function makeDailyQuestion(operation = dailyOperation) {
-  if (operation === "divide") {
-    const divisorDigits = Number(dailySettings.divisorDigits) === 2 ? 2 : 1;
-    let divisor = divisorDigits === 2 ? randomInt(10, 99) : randomInt(2, 9);
-    let answer = randomInt(2, 99);
-    let dividend = divisor * answer;
-    while (dividend < 10 || dividend > 999) {
-      divisor = divisorDigits === 2 ? randomInt(10, 99) : randomInt(2, 9);
-      answer = randomInt(2, 99);
-      dividend = divisor * answer;
-    }
-    return {
-      operation,
-      prompt: `クッキー ${dividend} こを ${divisor} 人（にん）で同（おな）じ数（かず）ずつ分（わ）けます。1人分（ひとりぶん）は何（なん）こですか？`,
-      answer: String(answer),
-      choices: choiceNumbers(answer),
-      formula: `${dividend} ÷ ${divisor} = ${answer}`,
-      hint: `${divisor} × ${answer} = ${dividend} になるから、答えは ${answer} です。`
-    };
-  }
-
-  const [leftDigits, rightDigits] = dailySettings.multiplyDigits === "3x2" ? [3, 2] : [2, 2];
-  const left = numberByDigits(leftDigits);
-  const right = numberByDigits(rightDigits);
-  const answer = left * right;
-  return {
-    operation,
-    prompt: `りんごを ${left} こずつ ${right} かごに入（い）れます。りんごは全部（ぜんぶ）で何（なん）こですか？`,
-    answer: String(answer),
-    choices: choiceNumbers(answer),
-    formula: `${left} × ${right} = ${answer}`,
-    hint: `${left} を ${right} こ分あわせると ${answer} です。くらいをそろえて計算しよう。`
-  };
-}
-
-function operationLabel(operation) {
-  return operation === "divide" ? "わり算" : "かけ算";
-}
-
-function renderDailyChallenge(operation = dailyOperation) {
-  dailyOperation = operation;
-  acceptingAnswer = true;
-  const done = todayDailyProgress();
-  const allDone = done.multiply && done.divide;
-
-  if (allDone) {
-    dailyQuestion = null;
-    el.gameArea.innerHTML = `
-      <div class="daily-complete-panel">
-        <div class="finish-sparkles" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-        <p class="eyebrow"><ruby>今日<rt>きょう</rt></ruby>のチャレンジ</p>
-        <h2><ruby>全部<rt>ぜんぶ</rt></ruby>できたよ！</h2>
-        <p>かけ算もわり算もクリア。すばらしい集中力です。</p>
-      </div>
-    `;
-    return;
-  }
-
-  dailyQuestion = makeDailyQuestion(dailyOperation);
-  const currentDone = done[dailyOperation];
-  const operationButton = (op, label) => `
-    <button class="daily-choice${dailyOperation === op ? " active" : ""}${done[op] ? " done" : ""}" data-daily-op="${op}" type="button">
-      <span>${label}</span>
-      ${done[op] ? "<small>OK</small>" : ""}
-    </button>
-  `;
-  const settingButton = (name, value, label) => `
-    <button class="daily-choice${String(dailySettings[name]) === String(value) ? " active" : ""}" data-daily-setting="${name}" data-daily-value="${value}" type="button">${label}</button>
-  `;
-
-  el.gameArea.innerHTML = `
-    <div class="daily-layout">
-      <section class="daily-panel">
-        <div class="topic-label"><ruby>毎日<rt>まいにち</rt></ruby>チャレンジ</div>
-        <h2>${operationLabel(dailyOperation)}</h2>
-        <div class="daily-toolbar">
-          <div class="daily-control">
-            <span>今日の問題</span>
-            <div class="daily-segment">
-              ${operationButton("multiply", "かけ算")}
-              ${operationButton("divide", "わり算")}
-            </div>
-          </div>
-          <div class="daily-control">
-            <span>${dailyOperation === "divide" ? "わる数" : "かける数"}</span>
-            <div class="daily-segment">
-              ${dailyOperation === "divide"
-                ? `${settingButton("divisorDigits", 1, "1けた")}${settingButton("divisorDigits", 2, "2けた")}`
-                : `${settingButton("multiplyDigits", "2x2", "2けた × 2けた")}${settingButton("multiplyDigits", "3x2", "3けた × 2けた")}`}
-            </div>
-          </div>
-        </div>
-        <p class="daily-note">${currentDone ? "これはもうクリア済み。もう一度練習してもOK。" : "正解したら今日のこの問題はクリアです。"}</p>
-      </section>
-      <section class="feedback-panel choice-panel">
-        <div class="big-result">${escapeHtml(dailyQuestion.prompt)}</div>
-        <div class="choices">
-          ${dailyQuestion.choices.map((choice) => `<button class="answer-button" data-daily-answer="${escapeHtml(choice)}" type="button">${escapeHtml(choice)}</button>`).join("")}
-        </div>
-      </section>
-    </div>
-  `;
-}
-
 function normalizeAnswer(value) {
   return String(value)
     .replace(/\s+/g, "")
@@ -1296,18 +1055,23 @@ function answerQuestion(value) {
     button.disabled = true;
   });
 
+  const day = todayDailyProgress();
+  if (mode === "quiz" && day.deck) day.deck.shift();
   if (isCorrect) {
+    day.count = (day.count || 0) + 1;
+    progress.wrong = progress.wrong.filter(k => k !== currentQuestion.key);
     round.answered = Math.min(round.total, round.answered + 1);
     progress.streak += 1;
     progress.stars += 1;
     progress.mastered[currentQuestion.key] = (progress.mastered[currentQuestion.key] || 0) + 1;
     if ((progress.mastered[currentQuestion.key] || 0) >= 3) {
       progress.achieved[currentQuestion.key] = true;
-      progress.wrong = progress.wrong.filter((key) => key !== currentQuestion.key);
     }
   } else {
     progress.streak = 0;
-    if (!progress.wrong.includes(currentQuestion.key)) progress.wrong.push(currentQuestion.key);
+    if (currentQuestion.key.startsWith("story:") && !progress.wrong.includes(currentQuestion.key)) {
+      progress.wrong.push(currentQuestion.key);
+    }
   }
 
   saveProgress();
@@ -1319,7 +1083,7 @@ function answerQuestion(value) {
 function refreshVisibleRoundProgress() {
   if (!currentQuestion) return;
   const progressStack = el.gameArea.querySelector(".progress-stack");
-  if (progressStack) progressStack.outerHTML = renderRoundProgress(mode === "quiz" ? null : currentQuestion.topic);
+  if (progressStack) progressStack.outerHTML = renderRoundProgress(null);
 }
 
 function uniqueMatchFacts(topic) {
@@ -1342,7 +1106,7 @@ function renderAnswerProgress(isCorrect) {
   const pct = Math.round((round.answered / round.total) * 100);
   const status = isCorrect
     ? "スターが 1 こ ふえたよ"
-    : "まだ 1 問ぶん。考え方を見て次へ進もう";
+    : "ゆっくり かんがえてみよう";
 
   return `
     <div class="answer-progress ${isCorrect ? "is-correct" : "is-wrong"}" aria-label="今日の進み具合">
@@ -1380,113 +1144,6 @@ function celebrationMascot() {
   `;
 }
 
-function renderRewardGame() {
-  acceptingAnswer = false;
-
-  if (rewardGame.cleared) {
-    el.gameArea.innerHTML = `
-      <section class="reward-game reward-complete">
-        <div class="finish-sparkles" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-        ${celebrationMascot()}
-        <p class="eyebrow">ごほうびゲーム クリア！</p>
-        <h2>お店やさんチャレンジ クリア！</h2>
-        <p>3つの問題をぜんぶ解けました。つぎはまた学びに戻ろう。</p>
-        <button class="primary-button" data-return-learning type="button">まなびにもどる</button>
-      </section>
-    `;
-    return;
-  }
-
-  const question = rewardGame.question || makeRewardQuestion(rewardGame.step);
-  rewardGame.question = question;
-  el.gameArea.innerHTML = `
-    <section class="reward-game reward-challenge">
-      <div class="reward-game-head">
-        <div class="topic-label reward-label">ごほうびゲーム</div>
-        <div class="reward-step">ステージ ${rewardGame.step + 1} / ${rewardGame.total}</div>
-      </div>
-      <h2>${question.title}</h2>
-      <div class="shop-scene" aria-label="お店のようす">
-        <div class="shop-awning">${question.shopName}</div>
-        <div class="shop-shelf">
-          ${question.items.map((item) => `<div class="shop-item"><strong>${item.icon}</strong><span>${item.name}</span><small>${item.price}</small></div>`).join("")}
-        </div>
-        <div class="coin-purse">${question.purse}</div>
-      </div>
-      <p class="reward-prompt">${question.prompt}</p>
-      ${rewardGame.message ? `<p class="reward-message">${rewardGame.message}</p>` : ""}
-      <div class="reward-choices" aria-label="答えを選ぶ">
-        ${question.choices.map((choice) => `<button class="reward-choice" data-reward-answer="${escapeHtml(choice)}" type="button">${renderUnitText(choice)}</button>`).join("")}
-      </div>
-    </section>
-  `;
-}
-
-function makeRewardQuestion(step) {
-  const questions = [
-    {
-      title: "くだものを 2つ えらぼう",
-      shopName: "くだものショップ",
-      purse: "おさいふ：500円",
-      items: [
-        { icon: "りんご", name: "りんご", price: "120円" },
-        { icon: "パン", name: "パン", price: "180円" },
-        { icon: "みず", name: "みず", price: "100円" }
-      ],
-      prompt: "りんごとパンを買（か）います。ぜんぶで何円（なんえん）ですか？",
-      answer: "300円",
-      choices: ["280円", "300円", "320円", "360円"],
-      formula: "120円 + 180円 = 300円",
-      hint: "りんごのねだんとパンのねだんを、たします。"
-    },
-    {
-      title: "えんぴつを 3本 えらぼう",
-      shopName: "ぶんぼうぐショップ",
-      purse: "おさいふ：500円",
-      items: [
-        { icon: "えんぴつ", name: "えんぴつ", price: "80円" },
-        { icon: "けしごむ", name: "けしごむ", price: "120円" },
-        { icon: "ノート", name: "ノート", price: "150円" }
-      ],
-      prompt: "えんぴつを 3本と、けしごむを 1こ買います。何円（なんえん）ですか？",
-      answer: "360円",
-      choices: ["280円", "320円", "360円", "390円"],
-      formula: "80円 × 3 + 120円 = 360円",
-      hint: "えんぴつ 3本ぶんを かけ算して、けしごむのねだんを たします。"
-    },
-    {
-      title: "おつりを もらおう",
-      shopName: "おもちゃショップ",
-      purse: "1000円を はらいます",
-      items: [
-        { icon: "ボール", name: "ボール", price: "450円" },
-        { icon: "コマ", name: "コマ", price: "280円" },
-        { icon: "カード", name: "カード", price: "160円" }
-      ],
-      prompt: "ボールとコマを買います。1000円を出すと、おつりは何円（なんえん）ですか？",
-      answer: "270円",
-      choices: ["230円", "270円", "330円", "730円"],
-      formula: "450円 + 280円 = 730円、1000円 - 730円 = 270円",
-      hint: "まず 2つのねだんをたして、1000円からひきます。"
-    }
-  ];
-  const question = questions[step] || questions[0];
-  return { ...question };
-}
-
-function answerRewardQuestion(value) {
-  if (rewardGame.cleared || !rewardGame.question) return;
-  if (value === rewardGame.question.answer) {
-    rewardGame.step += 1;
-    rewardGame.question = null;
-    rewardGame.message = "正解（せいかい）！つぎのチャレンジへ進（すす）もう。";
-    if (rewardGame.step >= rewardGame.total) rewardGame.cleared = true;
-  } else {
-    rewardGame.message = `おしい！正（ただ）しい考（かんが）え方は「${rewardGame.question.formula}」。もう一度（いちど）選（えら）んでみよう。`;
-  }
-  renderRewardGame();
-}
-
 function showAnswerDialog(isCorrect, selectedAnswer) {
   const complete = round.answered >= round.total;
   const title = isCorrect
@@ -1501,7 +1158,7 @@ function showAnswerDialog(isCorrect, selectedAnswer) {
         <div class="finish-sparkles" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
         ${celebrationMascot()}
         <strong>10問チャレンジ達成！</strong>
-        <span>最後までよくがんばりました。次はまた 1問目から始まるよ。</span>
+        <span>よくがんばったね！ 10分あそべるよ。</span>
       </div>
     `
     : "";
@@ -1521,107 +1178,37 @@ function showAnswerDialog(isCorrect, selectedAnswer) {
       </div>
       ${completeText}
       ${complete
-        ? `<button class="primary-button reward-start" data-play-reward type="button">ごほうびゲームへ</button>`
+        ? `<button class="primary-button reward-start" data-play-reward type="button">10分 あそぶ</button>`
         : `<button class="primary-button next-question" type="button"><ruby>次<rt>つぎ</rt></ruby>へ</button>`}
     </section>
   `;
   document.body.appendChild(dialog);
-  const rewardButton = dialog.querySelector("[data-play-reward]");
-  if (rewardButton) {
-    rewardButton.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      startRewardGame();
-    });
-  }
   dialog.querySelector(".next-question, [data-play-reward]").focus();
 }
 
 function startRewardGame() {
+  if (round.answered !== round.total && !(progress.playUntil > Date.now())) return;
   const dialog = document.querySelector(".answer-dialog-backdrop");
   if (dialog) dialog.remove();
-  rewardGame = { step: 0, total: 3, cleared: false, question: null, message: "" };
-  setMode("reward");
+  if (round.answered === round.total) progress.playUntil = Date.now() + 600000;
+  round.answered = 0;
+  saveProgress();
+  mode = "reward";
+  acceptingAnswer = false;
+  playArcade(progress.playUntil, () => {
+    delete progress.playUntil;
+    saveProgress();
+    renderShell();
+    setMode("quiz");
+    el.gameArea.scrollIntoView({block:"center"});
+  });
 }
 
 function closeAnswerDialog() {
   const dialog = document.querySelector(".answer-dialog-backdrop");
   if (dialog) dialog.remove();
-  if (mode === "daily") {
-    const done = todayDailyProgress();
-    if (done.multiply && !done.divide) dailyOperation = "divide";
-    if (!done.multiply && done.divide) dailyOperation = "multiply";
-    renderDailyChallenge(dailyOperation);
-    return;
-  }
-  if (round.answered >= round.total) round.answered = 0;
   if (mode === "visual") renderVisualQuiz();
   else renderQuiz(mode === "review");
-}
-
-function answerDailyQuestion(value) {
-  if (!dailyQuestion || !acceptingAnswer) return;
-  acceptingAnswer = false;
-
-  const isCorrect = String(value) === dailyQuestion.answer;
-  const buttons = document.querySelectorAll("[data-daily-answer]");
-  buttons.forEach((button) => {
-    if (button.dataset.dailyAnswer === dailyQuestion.answer) button.classList.add("correct");
-    if (button.dataset.dailyAnswer === value && !isCorrect) button.classList.add("wrong");
-    button.disabled = true;
-  });
-
-  if (isCorrect) {
-    progress.streak += 1;
-    progress.stars += 2;
-    todayDailyProgress()[dailyQuestion.operation] = true;
-  } else {
-    progress.streak = 0;
-  }
-
-  saveProgress();
-  renderShell();
-  showDailyDialog(isCorrect, value);
-}
-
-function showDailyDialog(isCorrect, selectedAnswer) {
-  const done = todayDailyProgress();
-  const allDone = done.multiply && done.divide;
-  const title = isCorrect
-    ? "<ruby>正解<rt>せいかい</rt></ruby>！"
-    : "もう<ruby>一度<rt>いちど</rt></ruby>ためそう";
-  const lead = isCorrect
-    ? `${operationLabel(dailyQuestion.operation)}クリア。今日の力がついています。`
-    : `えらんだ答えは ${escapeHtml(selectedAnswer)}。正しい答えは ${escapeHtml(dailyQuestion.answer)} です。`;
-  const completeText = allDone
-    ? `
-      <div class="round-complete celebration-card">
-        <div class="finish-sparkles" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-        ${celebrationMascot()}
-        <strong>今日の毎日チャレンジ達成！</strong>
-        <span>かけ算もわり算もクリア。よくできました。</span>
-      </div>
-    `
-    : "";
-
-  const dialog = document.createElement("div");
-  dialog.className = "answer-dialog-backdrop";
-  dialog.innerHTML = `
-    <section class="answer-dialog ${isCorrect ? "is-correct" : "is-wrong"}" role="dialog" aria-modal="true" aria-label="答えの説明">
-      <div class="dialog-badge">${isCorrect ? "OK" : "CHECK"}</div>
-      <h3>${title}</h3>
-      <p class="dialog-lead">${lead}</p>
-      <div class="reason-box">
-        <small>正しい考え方</small>
-        <strong>${escapeHtml(dailyQuestion.formula)}</strong>
-        <span>${escapeHtml(dailyQuestion.hint)}</span>
-      </div>
-      ${completeText}
-      <button class="primary-button next-question" data-daily-next="${isCorrect ? "done" : "retry"}" type="button">${isCorrect ? "つぎへ" : "もう一問"}</button>
-    </section>
-  `;
-  document.body.appendChild(dialog);
-  dialog.querySelector(".next-question, [data-play-reward]").focus();
 }
 
 function renderMatch() {
@@ -1693,7 +1280,6 @@ function handleMatch(card) {
     if (done) setTimeout(renderMatch, 1300);
   } else {
     progress.streak = 0;
-    if (pair && !progress.wrong.includes(pair.key)) progress.wrong.push(pair.key);
     saveProgress();
     renderShell();
     selectedMatch.classList.remove("selected");
@@ -1704,20 +1290,18 @@ function handleMatch(card) {
 }
 
 function setMode(nextMode) {
+  if (mode === "reward" && document.querySelector(".islands")) return;
   mode = nextMode;
-  el.topicTabs.classList.toggle("is-hidden", mode === "quiz");
+  el.topicTabs.classList.toggle("is-hidden", !["match","visual"].includes(mode));
   el.learnMode.classList.toggle("active", mode === "learn");
   el.quizMode.classList.toggle("active", mode === "quiz");
   el.matchMode.classList.toggle("active", mode === "match");
   el.visualMode.classList.toggle("active", mode === "visual");
-  el.dailyMode.classList.toggle("active", mode === "daily");
   el.reviewMode.classList.toggle("active", mode === "review");
 
   if (mode === "learn") renderLearnMode();
-  else if (mode === "reward") renderRewardGame();
   else if (mode === "match") renderMatch();
   else if (mode === "visual") renderVisualQuiz();
-  else if (mode === "daily") renderDailyChallenge(dailyOperation);
   else renderQuiz(mode === "review");
 }
 
@@ -1725,24 +1309,11 @@ el.topicTabs.addEventListener("click", (event) => {
   const button = event.target.closest("[data-topic]");
   if (!button) return;
   activeTopicId = button.dataset.topic;
-  round.answered = 0;
   renderShell();
-  setMode(mode === "daily" || mode === "learn" ? "quiz" : mode);
+  setMode(mode);
 });
 
 el.gameArea.addEventListener("click", (event) => {
-  const rewardAnswer = event.target.closest("[data-reward-answer]");
-  if (rewardAnswer) {
-    answerRewardQuestion(rewardAnswer.dataset.rewardAnswer);
-    return;
-  }
-
-  if (event.target.closest("[data-return-learning]")) {
-    round.answered = 0;
-    setMode("learn");
-    return;
-  }
-
   const learnTopic = event.target.closest("[data-learn-topic]");
   if (learnTopic) {
     openLearnTopic(learnTopic.dataset.learnTopic);
@@ -1763,20 +1334,6 @@ el.gameArea.addEventListener("click", (event) => {
 
   const answer = event.target.closest("[data-answer]");
   if (answer) answerQuestion(answer.dataset.answer);
-
-  const dailyAnswer = event.target.closest("[data-daily-answer]");
-  if (dailyAnswer) answerDailyQuestion(dailyAnswer.dataset.dailyAnswer);
-
-  const dailyOp = event.target.closest("[data-daily-op]");
-  if (dailyOp) renderDailyChallenge(dailyOp.dataset.dailyOp);
-
-  const dailySetting = event.target.closest("[data-daily-setting]");
-  if (dailySetting) {
-    const name = dailySetting.dataset.dailySetting;
-    const value = dailySetting.dataset.dailyValue;
-    dailySettings[name] = name === "divisorDigits" ? Number(value) : value;
-    renderDailyChallenge(dailyOperation);
-  }
 
   const decimalPart = event.target.closest("[data-decimal-part]");
   if (decimalPart) updateDecimalLesson(Number(decimalPart.dataset.decimalPart));
@@ -1821,8 +1378,11 @@ document.body.addEventListener("click", (event) => {
 });
 
 document.body.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && document.querySelector(".answer-dialog-backdrop")) {
-    closeAnswerDialog();
+  if (event.key !== "Enter") return;
+  const button = document.querySelector(".answer-dialog-backdrop button");
+  if (button) {
+    event.preventDefault();
+    if (!event.repeat) button.click();
   }
 });
 
@@ -1830,13 +1390,14 @@ el.learnMode.addEventListener("click", () => setMode("learn"));
 el.quizMode.addEventListener("click", () => setMode("quiz"));
 el.matchMode.addEventListener("click", () => setMode("match"));
 el.visualMode.addEventListener("click", () => setMode("visual"));
-el.dailyMode.addEventListener("click", () => setMode("daily"));
 el.reviewMode.addEventListener("click", () => setMode("review"));
 el.bgmToggle.addEventListener("click", toggleBgm);
 document.addEventListener("pointerdown", resumeBgmAfterGesture, { passive: true });
 
 renderShell();
-setMode("quiz");
+if (progress.playUntil > Date.now()) startRewardGame();
+else if (round.answered === round.total) startRewardGame();
+else setMode("quiz");
 loadLocalBgmTracks().finally(() => {
   setBgmButtonState();
   startBgm();
