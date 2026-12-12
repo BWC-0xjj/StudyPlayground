@@ -176,8 +176,15 @@ function playMoles(screen,listen,signal,level,endStage) {
       trap.classList.add("up","trap");
       trap.setAttribute("aria-label","タッチしないで");
     }
-    delay = setTimeout(()=>endStage(false,`${score} / ${target} ひき。にげちゃった！`),speed);
+    delay = setTimeout(miss,speed);
   }
+  function miss() {
+    if (!document.hidden) endStage(false,`${score} / ${target} ひき。にげちゃった！`);
+  }
+  listen(document,"visibilitychange",()=>{
+    clearTimeout(delay);
+    if (!document.hidden) delay=active ? setTimeout(miss,speed) : setTimeout(pop,300);
+  });
   const counter = screen.querySelector("b");
   counter.textContent="0/"+target;
   listen(board,"click",e=>{

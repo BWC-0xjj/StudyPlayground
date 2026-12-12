@@ -33,12 +33,29 @@ const festivalGames = [
    <g transform="translate(110 86)">${basket}</g>`]
 ];
 
+// Six lanes, 72 units apart. Three lanes clear the entire basket plus both objects.
+function fruitDrop(previous,level,score) {
+  const paths=[];
+  const diagonal=level>=4 && score%2===1;
+  for (let end=0;end<6;end++) {
+    if (end===previous || Math.abs(end-previous)>3) continue;
+    for (const start of diagonal ? [end-1,end+1] : [end]) {
+      if (start<0 || start>5) continue;
+      const safe=[0,1,2,3,4,5].filter(i=>Math.abs(i-start)>=3 && Math.abs(i-end)>=3);
+      if (safe.length) paths.push({start,end,safe});
+    }
+  }
+  const path=paths[randomInt(0,paths.length-1)];
+  const obstacle=level>=3 || (level===2 && score%2);
+  return {start:path.start,end:path.end,stone:obstacle ? path.safe[randomInt(0,path.safe.length-1)] : -1};
+}
+
 function festival(kind) {
   return (screen,listen,signal,level,endStage)=>{
     const circus = kind==="circus", race = kind==="race";
     const width = circus ? 800 : 540;
-    const lanes = race ? 3 : 5;
-    const center = lane => 90+(width-180)*(lane+.5)/lanes;
+    const lanes = race ? 3 : 6;
+    const center = lane => race ? 150+120*lane : 90+72*lane;
     const target = level+4;
     const background = race ? `
       <rect width="540" height="600" fill="#64c480"/>
@@ -76,6 +93,7 @@ function festival(kind) {
           <path d="M-11-12L12 12M12-12L-11 12" stroke="#ffdad5" stroke-width="8"/>
         </g>` : ""}
         <g id="player" color="#ffee46">${race?racer:circus?acrobat:basket}</g>
+        ${!race && !circus ? '<text id="catch-note" x="270" y="580" text-anchor="middle" font-size="26" font-weight="bold" fill="#193553"></text>' : ""}
       </svg>
       <footer class="${circus?"leap":"steer"}">${circus?'<button>すすむ ▶</button><button>ジャンプ</button>':'<button aria-label="ひだり">◀</button><button aria-label="みぎ">▶</button>'}</footer>`);
     const scene=screen.querySelector(".festival");
@@ -83,6 +101,7 @@ function festival(kind) {
     const road=scene.querySelector("#road"), counter=screen.querySelector("b");
     const pit=scene.querySelector("#pothole");
     const stone=scene.querySelector("#stone");
+    const note=scene.querySelector("#catch-note");
     let stoneLane=-1, drift=0;
     let pitLane=-1;
     if (circus) return runCircus(screen,listen,signal,level,endStage,target);
@@ -102,7 +121,7 @@ function festival(kind) {
       point.x=e.clientX;
       point.y=e.clientY;
       const localX=point.matrixTransform(scene.getScreenCTM().inverse()).x;
-      lane=Math.max(0,Math.min(lanes-1,Math.floor((localX-90)*lanes/360)));
+      lane=Math.max(0,Math.min(lanes-1,Math.round((localX-center(0))/(center(1)-center(0)))));
     }
     listen(scene,"pointerdown",e=>{
       scene.setPointerCapture(e.pointerId);
@@ -123,10 +142,10 @@ function festival(kind) {
         place(item,center(nextLane),-45);
       }
       else {
-        nextLane=(nextLane+randomInt(1,lanes-1))%lanes;
-        drift=level>=4 && score%2===1 ? (nextLane<2 ? 1 : -1) : 0;
-        const landing=nextLane+drift;
-        stoneLane=level>=3 || (level===2 && score%2) ? landing+(landing<2 ? 1 : -1) : -1;
+        const drop=fruitDrop(lane,level,score);
+        nextLane=drop.start;
+        drift=drop.end-drop.start;
+        stoneLane=drop.stone;
         stone.style.display=stoneLane<0?"none":"";
         if (stoneLane>=0) place(stone,center(stoneLane),-45);
         place(item,center(nextLane),-45);
@@ -135,28 +154,32 @@ function festival(kind) {
       counter.textContent=(race?"":"♥ "+lives+"　")+score+"/"+target;
     }
     const speed=180+level*44;
+    // Road markings and pits move at the player's speed. Cars close at relative speed.
+    const roadSpeed=speed*1.4;
     function place(shape,px,py) {
       shape.setAttribute("transform",`translate(${px} ${py})`);
     }
     function step(dt) {
       distance+=speed*dt;
-      travel+=speed*dt;
+      travel+=roadSpeed*dt;
       flash-=dt;
       player.style.opacity=flash>0?".4":"1";
       x+=Math.sign(center(lane)-x)*Math.min(Math.abs(center(lane)-x),dt*700);
       if (road) road.setAttribute("transform",`translate(0 ${travel%80})`);
       place(player,x,500);
-      const itemX=center(nextLane+drift*Math.min(1,distance/380));
+      if (note && distance>speed*.85 && note.textContent) note.textContent="";
+      const itemX=center(nextLane+drift*Math.min(1,distance/280));
       place(item,itemX,distance-45);
       if (stoneLane>=0) place(stone,center(stoneLane),distance-45);
       const gap=Math.abs(x-itemX);
       if (race) {
         const dy=Math.abs(distance-45-500);
         if (pitLane>=0) {
-          place(pit,center(pitLane),distance-45);
+          const pitY=distance*(roadSpeed/speed)-45;
+          place(pit,center(pitLane),pitY);
           // Test the car body against the oval opening, excluding the warning stripe.
           const dx=Math.max(0,Math.abs(x-center(pitLane))-30);
-          if (Math.hypot(dx/40,Math.max(0,dy-40)/27)<=1) {
+          if (Math.hypot(dx/40,Math.max(0,Math.abs(pitY-500)-40)/27)<=1) {
             return endStage(false,`あなに おちた！ ${score} / ${target}`);
           }
         }
@@ -169,9 +192,16 @@ function festival(kind) {
         return reset();
       }
       if (distance < 522) return;
-      if (gap<60 && (stoneLane<0 || Math.abs(x-center(stoneLane))>55)) score++;
-      else { lives--; flash=.32; }
-      if (!lives) return endStage(false,`${score} / ${target}　もうすこし！`);
+      const caughtStone=stoneLane>=0 && Math.abs(x-center(stoneLane))<=60;
+      if (gap<=60) {
+        score++;
+        note.textContent="ナイスキャッチ！";
+      } else {
+        lives--;
+        flash=.32;
+        note.textContent=caughtStone?"いしに あたった！":"おとしちゃった！";
+      }
+      if (!lives) return endStage(false,`${note.textContent}　${score} / ${target}`);
       if (score===target) return endStage(true,"ぜんぶ キャッチ！");
       reset();
     }
@@ -198,7 +228,8 @@ function runCircus(screen,listen,signal,level,endStage,target) {
   // Even the shortest gap leaves time to land before the next take-off mark.
   const rings=[450];
   for (let i=1;i<target;i++) {
-    const gap=level===1 ? 458 : randomInt(375,540);
+    const minGap=Math.max(375,Math.ceil(speed*(duration+.35)));
+    const gap=level===1 ? 458 : randomInt(minGap,540);
     rings.push(rings[i-1]+gap);
   }
   const goal=rings[target-1]+350;

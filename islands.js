@@ -49,6 +49,7 @@ function playIslands(screen, listen, signal, level, endStage) {
   function loseLife() {
     if (--lives === 0) return endStage(false,"ハートが なくなったよ。もういちど！");
     shield=100;
+    held.clear();
     grace=jump=0;
     spawn();
   }
@@ -97,7 +98,8 @@ function playIslands(screen, listen, signal, level, endStage) {
     const oldFeet=p.y+22;
     Engine.update(engine,1000/60);
     if (shield>0) shield--;
-    if (p.y>540 || p.x<0) return loseLife();
+    if (p.x<19) Body.setPosition(hero,{x:19,y:p.y});
+    if (p.y>540) return loseLife();
     for (const t of tiles) {
       const animal=t.patrol;
       if (animal && animal.flight) {
