@@ -10,6 +10,11 @@ function playArcade(deadline, finish) {
     ["えあわせ", playMemory, '<g transform="rotate(-13 78 70)"><rect x="38" y="21" width="78" height="98" rx="10" fill="#fff"/><circle cx="77" cy="70" r="23" fill="#ff5764"/></g><g transform="rotate(12 144 70)"><rect x="105" y="21" width="78" height="98" rx="10" fill="#fff"/><circle cx="144" cy="70" r="23" fill="#ff5764"/></g>'],
     ["もぐらタッチ", playMoles, moleArt()]
   ];
+  const stages = 5;
+  if (!progress.arcade || progress.arcade.deadline !== deadline) {
+    progress.arcade = {deadline, cleared:[0,0,0]};
+  }
+  const cleared = progress.arcade.cleared;
   let controls, closed = false;
   function stop() {
     if (closed) return;
@@ -29,7 +34,7 @@ function playArcade(deadline, finish) {
     clock.textContent = Math.floor(left/60) + ":" + String(left%60).padStart(2,"0");
     clock.style.color = left <= 60 ? "#ffce63" : "white";
   }
-  function open(game) {
+  function open(game, result) {
     if (controls) controls.abort();
     controls = new AbortController();
     const signal = controls.signal;
@@ -39,9 +44,40 @@ function playArcade(deadline, finish) {
     tick();
     if (closed) return;
     listen(screen.querySelector("header button"),"click",game ? ()=>open() : stop);
-    if (game) return game[1](screen,listen,signal);
-    screen.insertAdjacentHTML("beforeend",`<div class="arcade-menu">${games.map(([name,,art])=>
-      `<button><svg aria-hidden="true" viewBox="0 0 220 140">${art}</svg>${name}</button>`).join("")}</div>`);
+    if (game) {
+      const index = games.indexOf(game);
+      const level = cleared[index]+1;
+      if (result) {
+        const complete = cleared[index] === stages;
+        const allDone = cleared.every(n=>n===stages);
+        const title = allDone ? "ぜんぶ クリア！" : complete ? "5ステージ クリア！" :
+          result.win ? `ステージ ${level-1} クリア！` : "おしい！";
+        const action = allDone ? "べんきょうへ" : complete ? "ゲームひろばへ" :
+          result.win ? `ステージ ${level} へ` : "もういちど";
+        screen.insertAdjacentHTML("beforeend",`<div class="stage-result">
+          <div class="stage-stars">${"★".repeat(cleared[index])}${"☆".repeat(stages-cleared[index])}</div>
+          <h2>${title}</h2><p>${result.message}</p><button>${action}</button></div>`);
+        listen(screen.querySelector(".stage-result button"),"click",()=>{
+          if (allDone) stop();
+          else open(complete ? null : game);
+        });
+        return;
+      }
+      screen.querySelector("strong span").textContent = level+"/"+stages;
+      function endStage(win,message) {
+        if (signal.aborted || closed) return;
+        if (Date.now() >= deadline) return stop();
+        if (win) {
+          cleared[index] = level;
+          saveProgress();
+        }
+        open(game,{win,message});
+      }
+      return game[1](screen,listen,signal,level,endStage);
+    }
+    screen.insertAdjacentHTML("beforeend",`<div class="arcade-menu">${games.map(([name,,art],i)=>
+      `<button ${cleared[i]===stages?"disabled":""}><svg aria-hidden="true" viewBox="0 0 220 140">${art}</svg>
+        <span>${name}<small>${cleared[i]===stages?"クリア！":"ステージ "+(cleared[i]+1)+" / "+stages}</small></span></button>`).join("")}</div>`);
     screen.querySelectorAll(".arcade-menu button").forEach((btn,i)=>listen(btn,"click",()=>open(games[i])));
   }
   const timer = setInterval(tick,250);
@@ -50,21 +86,20 @@ function playArcade(deadline, finish) {
   open();
 }
 
-function playMemory(screen,listen,signal) {
+function playMemory(screen,listen,signal,level,endStage) {
   const faces = ["●","▲","★","♥","◆","✿","☀","♫"];
   const colors = ["#e83e57","#12895d","#da8b01","#db4787","#116bc8","#8944bd","#f26820","#097d85"];
   const board = document.createElement("div");
   board.className = "pairs-board";
   screen.appendChild(board);
-  let level = 1, first, matched, locked, delay;
+  let first, matched, locked, delay;
   signal.addEventListener("abort",()=>clearTimeout(delay));
   function deal() {
     first = null;
     matched = 0;
     locked = false;
-    const size = Math.min(8,4+level);
+    const size = 3+level;
     const deck = shuffle(faces.map((_,i)=>i)).slice(0,size);
-    screen.querySelector("strong span").textContent = level;
     screen.querySelector("b").textContent = "0/"+size;
     board.innerHTML = shuffle(deck.concat(deck)).map((id,i)=>
       `<button data-face="${id}" aria-label="カード ${i+1}" style="--ink:${colors[id]}">?</button>`).join("");
@@ -82,9 +117,8 @@ function playMemory(screen,listen,signal) {
       const total = board.children.length/2;
       screen.querySelector("b").textContent = ++matched + "/" + total;
       if (matched === total) {
-        screen.querySelector("b").textContent = "クリア！";
-        level++;
-        delay = setTimeout(deal,1300);
+        locked = true;
+        delay = setTimeout(()=>endStage(true,total+"ペア そろったね！"),500);
       }
     } else {
       locked = true;
@@ -112,32 +146,32 @@ function moleArt() {
     <g fill="#ffb990"><ellipse cx="57" cy="109" rx="17" ry="11"/><ellipse cx="163" cy="109" rx="17" ry="11"/></g></g>`;
 }
 
-function playMoles(screen,listen,signal) {
+function playMoles(screen,listen,signal,level,endStage) {
   const board = document.createElement("div");
   board.className = "mole-board";
   screen.appendChild(board);
   board.innerHTML = Array.from({length:9},(_,i)=>
     `<button aria-label="あな ${i+1}"><svg viewBox="0 0 220 140">${moleArt()}</svg></button>`).join("");
-  let active, delay, score=0, streak=0;
+  const target = 4+level;
+  const speed = [1800,1500,1250,1000,800][level-1];
+  let active, previous, delay, score=0;
   function pop() {
-    if (active) {
-      active.classList.remove("up");
-      streak=0;
-    }
-    const next = Array.from(board.children).filter(btn=>btn!==active);
+    const next = Array.from(board.children).filter(btn=>btn!==previous);
     active = next[randomInt(0,next.length-1)];
     active.classList.add("up");
-    delay = setTimeout(pop,Math.max(650,1600-score*18));
+    delay = setTimeout(()=>endStage(false,`${score} / ${target} ひき。にげちゃった！`),speed);
   }
-  screen.querySelector("b").textContent="★ 0";
+  const counter = screen.querySelector("b");
+  counter.textContent="0/"+target;
   listen(board,"click",e=>{
-    if (!active || e.target.closest("button")!==active) return;
+    if (!active || !e.target.closest("button")) return;
+    if (e.target.closest("button")!==active) return endStage(false,"ちがう あなだったよ。");
     clearTimeout(delay);
     active.classList.remove("up");
+    previous=active;
     active=null;
-    streak++;
-    score+=streak%5===0 ? 3 : 1;
-    screen.querySelector("b").textContent="★ "+score;
+    counter.textContent=++score+"/"+target;
+    if (score===target) return endStage(true,target+"ひき ぜんぶ タッチ！");
     delay=setTimeout(pop,260);
   });
   signal.addEventListener("abort",()=>clearTimeout(delay));

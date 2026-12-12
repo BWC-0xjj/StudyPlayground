@@ -524,6 +524,27 @@ body.playing { overflow: hidden; }
   font-size: 21px;
   box-shadow: 0 6px #899ecc;
 }
+.arcade-menu small {
+  display: block;
+  color: #426087;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.arcade-menu button:disabled { opacity: .65; }
+.stage-result {
+  text-align: center;
+  color: white;
+  max-height: 100%;
+  overflow: auto;
+}
+.stage-result h2 { color: white; margin: 12px 0; }
+.stage-stars { color: #ffcf36; font-size: 38px; }
+.stage-result button {
+  background: #ffcf36;
+  color: #152441;
+  font-size: 20px;
+  padding: 14px 28px;
+}
 .arcade-menu svg {
   display: block;
   width: 100%;

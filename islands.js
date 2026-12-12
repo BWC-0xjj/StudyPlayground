@@ -1,6 +1,6 @@
 "use strict";
 
-function playIslands(screen, listen, signal) {
+function playIslands(screen, listen, signal, level, endStage) {
   screen.insertAdjacentHTML("beforeend", `
     <canvas width="960" height="480" aria-label="そらのしま"></canvas>
     <footer><button data-pad="left" aria-label="ひだり">◀</button>
@@ -42,30 +42,39 @@ function playIslands(screen, listen, signal) {
   const {Engine,Bodies,Body,Composite} = Matter;
   const engine = Engine.create();
   engine.gravity.y = 1.65;
-  let level=0, score=0, hero, tiles, checkpoint, camera, goal, facing=1;
+  let score=0, hero, tiles, checkpoint, camera, goal, facing=1;
+  let lives=3, shield=0;
+  const counter=screen.querySelector("b");
+  function loseLife() {
+    if (--lives === 0) return endStage(false,"ハートが なくなったよ。もういちど！");
+    shield=100;
+    grace=jump=0;
+    spawn();
+  }
   function spawn() {
     Body.setPosition(hero,{x:checkpoint.position.x,y:checkpoint.bounds.min.y-25});
     Body.setVelocity(hero,{x:0,y:0});
     camera = Math.max(0,hero.position.x-260);
   }
   function build() {
-    level++;
     Composite.clear(engine.world,false);
     Engine.clear(engine);
     hero = Bodies.rectangle(0,0,38,44,{friction:0,frictionAir:0,inertia:Infinity});
     let x=0,y=388;
-    tiles = Array.from({length:9+Math.min(level,7)},(_,i)=>{
-      const w = i===0 ? 300 : randomInt(155,240);
-      if (i) y=Math.max(240,Math.min(396,y+randomInt(-1,1)*54));
+    tiles = Array.from({length:4+level*2},(_,i)=>{
+      const w = i===0 ? 300 : randomInt(220-level*14,260-level*12);
+      if (i) y=Math.max(240,Math.min(396,y+randomInt(-1,1)*(14+level*8)));
       const t=Bodies.rectangle(x+w/2,y+110,w,220,{isStatic:true,friction:0});
       t.star=i>0;
-      x+=w+randomInt(48,70+Math.min(level*6,42));
+      if (i>=2 && i<3+level*2 && (i%2===0 || (level>=4 && i%3===0))) {
+        t.patrol={x:t.position.x, speed:0.55+level*0.24, flight:0};
+      }
+      x+=w+randomInt(32+level*12,55+level*13);
       return t;
     });
     checkpoint=tiles[0];
     goal=tiles[tiles.length-1].position.x+35;
     Composite.add(engine.world,[hero,...tiles]);
-    screen.querySelector("strong span").textContent=level;
     spawn();
   }
   function update() {
@@ -77,16 +86,35 @@ function playIslands(screen, listen, signal) {
       p.x>t.bounds.min.x-17 && p.x<t.bounds.max.x+17 && hero.velocity.y>=-0.1);
     if (floor) {
       grace=6;
-      if (floor.position.x>checkpoint.position.x) checkpoint=floor;
-      if (p.x>=goal) return build();
+      if (!floor.patrol && floor.position.x>checkpoint.position.x) checkpoint=floor;
+      if (p.x>=goal) return endStage(true,`ゴール！ ほしを ${score}こ あつめたよ。`);
     } else grace--;
     const leap=grace>0 && jump>0;
     if (leap) grace=jump=0;
     jump--;
     Body.setVelocity(hero,{x:dir*5.3,y:leap?-12:Math.min(15,hero.velocity.y)});
+    const oldFeet=p.y+22;
     Engine.update(engine,1000/60);
-    if (p.y>540 || p.x<0) spawn();
+    if (shield>0) shield--;
+    if (p.y>540 || p.x<0) return loseLife();
     for (const t of tiles) {
+      const animal=t.patrol;
+      if (animal && animal.flight) {
+        if (++animal.flight>48) t.patrol=null;
+      } else if (animal) {
+        animal.x+=animal.speed;
+        if (animal.x<t.bounds.min.x+38 || animal.x>t.bounds.max.x-38) animal.speed*=-1;
+        const top=t.bounds.min.y-38;
+        const feet=p.y+22;
+        if (Math.abs(p.x-animal.x)<36 && feet>=top && p.y-22<top+38) {
+          // Check the previous feet position so fast landings still bounce.
+          if (feet>oldFeet && oldFeet<=top+5) {
+            animal.flight=1;
+            Body.setVelocity(hero,{x:hero.velocity.x,y:-10});
+            grace=jump=0;
+          } else if (!shield) return loseLife();
+        }
+      }
       if (t.star && Math.hypot(t.position.x-p.x,t.bounds.min.y-64-p.y)<48) {
         t.star=false;
         score++;
@@ -103,6 +131,30 @@ function playIslands(screen, listen, signal) {
     ctx.beginPath();
     ctx.ellipse(x,y,w,h,0,0,Math.PI*2);
     ctx.fill();
+  }
+  function drawPatrol(animal,ground,now) {
+    const f=animal.flight;
+    const walk=Math.sin(now/75);
+    ctx.save();
+    ctx.translate(animal.x+animal.speed*f*2,ground-18+(f ? f*(f*.3-9) : Math.abs(walk)*2));
+    ctx.scale(Math.sign(animal.speed),1);
+    if (f) ctx.rotate(f*.25);
+    const fur=level%2 ? "#804697" : "#be4b32";
+    oval(-23,-1,10,7,fur);
+    oval(-10,15+walk*2,8,4,"#372642");
+    oval(10,15-walk*2,8,4,"#372642");
+    for (const x of [-12,12]) {
+      oval(x,-14,8,9,fur);
+      oval(x,-14,4,5,"#ffacaa");
+    }
+    oval(0,0,22,18,fur);
+    oval(4,6,14,10,"#ffe1bc");
+    for (const x of [-5,12]) {
+      oval(x,-3,5,6,"white");
+      oval(x+1,-3,2.5,4,"#2d1933");
+    }
+    oval(5,5,4,3,"#2d1933");
+    ctx.restore();
   }
   function star(x,y) {
     ctx.beginPath();
@@ -145,12 +197,14 @@ function playIslands(screen, listen, signal) {
       rect(x-3,y,w+6,16,"#77d742");
       rect(x-3,y,w+6,5,"#d4f977");
       for(let j=12;j<w-12;j+=33) oval(x+j,y+12,10,8,"#77d742");
-      if(t.star) star(t.position.x,y-64+Math.sin(now/220+x)*5);
+      if(t.patrol) drawPatrol(t.patrol,y,now);
+      if(t.star) star(t.position.x,y-76+Math.sin(now/220+x)*5);
     }
     const fy=tiles[tiles.length-1].bounds.min.y;
     rect(goal,fy-138,7,138,"white");
     rect(goal+7,fy-135,66,43,"#ef4268");
     oval(goal+3,fy-140,8,8,"#ffce35");
+    if (shield && shield%12<6) ctx.globalAlpha=.48;
     ctx.translate(hero.position.x,hero.position.y);
     ctx.scale(facing,1);
     const step=Math.abs(hero.velocity.x)>1 ? Math.sin(now/65)*4 : 0;
@@ -165,14 +219,18 @@ function playIslands(screen, listen, signal) {
     rect(-31,7,16,6,"#ffcf36");
     oval(0,-24,6,6,"#ffcf36");
     ctx.restore();
-    screen.querySelector("b").textContent="★ "+score;
+    counter.textContent="♥ "+lives+"　★ "+score;
   }
   build();
   let last=performance.now(), lag=0;
   function loop(now) {
     lag+=Math.min(80,now-last);
     last=now;
-    while(lag>=1000/60) { update(); lag-=1000/60; }
+    while(lag>=1000/60) {
+      update();
+      if (signal.aborted) return;
+      lag-=1000/60;
+    }
     draw(now);
     frame=requestAnimationFrame(loop);
   }
