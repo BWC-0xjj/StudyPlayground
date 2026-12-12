@@ -21,6 +21,7 @@ const el = {
   mastered: document.querySelector("#mastered"),
   learnMode: document.querySelector("#learnMode"),
   quizMode: document.querySelector("#quizMode"),
+  englishMode: document.querySelector("#englishMode"),
   dailyGame: document.querySelector("#dailyGame"),
   matchMode: document.querySelector("#matchMode"),
   visualMode: document.querySelector("#visualMode"),
@@ -519,8 +520,10 @@ function makeClockQuestion(topic, availableFacts) {
 }
 
 function renderRoundProgress(topic) {
-  const mastered = skills.filter(id => progress.achieved[skillKey(id)]).length;
-  const totalFacts = skills.length;
+  const english = mode === "english";
+  const mastered = english ? englishWords.filter(w => progress.mastered[w.key]).length
+    : skills.filter(id => progress.achieved[skillKey(id)]).length;
+  const totalFacts = english ? englishWords.length : skills.length;
   const topicPct = Math.round(mastered / totalFacts * 100);
 
   return `
@@ -531,8 +534,8 @@ function renderRoundProgress(topic) {
       </div>
       <div class="steps" aria-hidden="true">${Array.from({length:round.total},(_,i)=>`<span class="${i<round.answered?"lit":""}">${i<round.answered?"★":""}</span>`).join("")}</div>
       <div class="progress-line quiet">
-        <span>まいにちの わざ</span>
-        <strong>${mastered}/${totalFacts} こ <ruby>習得<rt>しゅうとく</rt></ruby></strong>
+        <span>${english ? "えいごの コレクション" : "まいにちの わざ"}</span>
+        <strong>${mastered}/${totalFacts} こ ${english ? "あつめたよ" : "<ruby>習得<rt>しゅうとく</rt></ruby>"}</strong>
       </div>
       <div class="meter small-meter"><span style="width:${topicPct}%; background:${topic ? topic.color : "#f2b84b"}"></span></div>
     </div>
@@ -540,6 +543,7 @@ function renderRoundProgress(topic) {
 }
 
 function renderQuiz(reviewOnly = false) {
+  if (mode === "english") return renderEnglish();
   currentQuestion = nextStory(reviewOnly, mode === "visual");
   acceptingAnswer = true;
 
@@ -900,6 +904,10 @@ function answerQuestion(value) {
   });
 
   const day = todayDailyProgress();
+  if (mode === "english") {
+    progress.enDeck.shift();
+    speakEnglish(currentQuestion.formula);
+  }
   if (mode === "quiz" && day.deck) day.deck.shift();
   if (mode === "review" && !isCorrect) {
     progress.wrong = progress.wrong.filter(k => k !== currentQuestion.key);
@@ -998,7 +1006,7 @@ function showAnswerDialog(isCorrect, selectedAnswer) {
   const title = isCorrect
     ? "<ruby>正解<rt>せいかい</rt></ruby>！"
     : "ここで<ruby>確認<rt>かくにん</rt></ruby>しよう";
-  const lead = isCorrect
+  const lead = mode === "english" ? englishFeedback(isCorrect, selectedAnswer) : isCorrect
     ? "よくできました。どうしてそうなるかも見ておこう。"
     : `えらんだ答えは ${renderUnitText(selectedAnswer)}。正しい答えは ${renderUnitText(currentQuestion.answer)} です。`;
   const completeText = complete
@@ -1021,9 +1029,10 @@ function showAnswerDialog(isCorrect, selectedAnswer) {
       <p class="dialog-lead">${lead}</p>
       ${renderAnswerProgress(isCorrect)}
       <div class="reason-box">
-        <small>正しい考え方</small>
+        <small>${mode === "english" ? "まねして いってみよう！" : "正しい考え方"}</small>
         <strong>${renderUnitText(currentQuestion.formula)}</strong>
         <span>${renderUnitText(currentQuestion.hint)}</span>
+        ${mode === "english" ? listenButton(currentQuestion.formula) : ""}
       </div>
       ${completeText}
       ${complete
@@ -1077,6 +1086,7 @@ function startRewardGame(daily = false) {
   const dialog = document.querySelector(".answer-dialog-backdrop");
   if (dialog) dialog.remove();
   saveProgress();
+  stopEnglishVoice();
   mode = "reward";
   acceptingAnswer = false;
   playArcade(progress.playUntil, () => {
@@ -1172,7 +1182,9 @@ function handleMatch(card) {
 
 function setMode(nextMode) {
   if (mode === "reward" && document.querySelector(".islands")) return;
+  if (mode === "english") stopEnglishVoice();
   mode = nextMode;
+  el.englishMode.classList.toggle("active", mode === "english");
   el.learnMode.classList.toggle("active", mode === "learn");
   el.quizMode.classList.toggle("active", mode === "quiz");
   el.matchMode.classList.toggle("active", mode === "match");
@@ -1251,7 +1263,8 @@ document.body.addEventListener("click", (event) => {
 
 document.body.addEventListener("keydown", (event) => {
   if (event.key !== "Enter") return;
-  const button = document.querySelector(".answer-dialog-backdrop button");
+  if (event.target.closest("[data-speak]")) return;
+  const button = document.querySelector(".answer-dialog-backdrop .primary-button");
   if (button) {
     event.preventDefault();
     if (!event.repeat) button.click();
@@ -1260,6 +1273,9 @@ document.body.addEventListener("keydown", (event) => {
 
 el.learnMode.addEventListener("click", () => setMode("learn"));
 el.quizMode.addEventListener("click", () => setMode("quiz"));
+el.englishMode.addEventListener("click", () => {
+  if (mode !== "english") setMode("english");
+});
 el.dailyGame.addEventListener("click", () => startRewardGame(true));
 setInterval(updateGameButton, 1000);
 window.addEventListener("pageshow", updateGameButton);
