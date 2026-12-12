@@ -6,12 +6,22 @@
     <meta name="description" content="小学生のための算数トレーニング" />
     <title>算数トレーニング</title>
     <link rel="stylesheet" href="./styles.css?v=12q" />
+    <link rel="stylesheet" href="./ranking.css?v=1" />
+    <link rel="stylesheet" href="./notebook.css?v=1" />
   </head>
   <body>
     <main class="app-shell">
       <section class="topbar" aria-label="学習の進みぐあい">
-        <div>
-          <p class="eyebrow"><ruby>小学校<rt>しょうがっこう</rt></ruby>の<ruby>算数<rt>さんすう</rt></ruby></p>
+        <div class="brand">
+          <svg width="64" height="64" viewBox="0 0 80 80" aria-hidden="true">
+            <g stroke="#213653" stroke-width="3" stroke-linejoin="round">
+              <path fill="#ef5141" d="M14 52Q5 20 37 15L44 5 50 17Q75 20 68 56Q64 68 42 68T14 52"/>
+              <path fill="#ffda56" d="M17 50L2 56 11 60 6 70 25 59M14 48Q45 56 66 48L63 58Q34 64 16 57Z"/>
+              <rect x="19" y="24" width="46" height="26" rx="13" fill="#fff9e5"/>
+              <path stroke-linecap="round" d="M34 34v5m17-5v5m-12 2q4 5 8 0"/>
+              <circle cx="45" cy="8" r="6" fill="#ffda56"/>
+            </g>
+          </svg>
           <h1><ruby>算数<rt>さんすう</rt></ruby>トレーニング</h1>
         </div>
         <div class="stats" aria-live="polite">
@@ -35,38 +45,10 @@
       </section>
 
       <section class="hero-board" aria-label="練習エリア">
-        <div class="scene" aria-hidden="true">
-          <svg viewBox="0 0 720 260" role="img">
-            <defs>
-              <linearGradient id="sky" x1="0" x2="1" y1="0" y2="1">
-                <stop offset="0%" stop-color="#d8f1ff" />
-                <stop offset="100%" stop-color="#f7efd5" />
-              </linearGradient>
-            </defs>
-            <rect width="720" height="260" fill="url(#sky)" rx="18" />
-            <path d="M0 206 C90 178 153 201 224 176 C326 142 390 181 478 154 C585 121 641 151 720 126 L720 260 L0 260 Z" fill="#7cc99b" />
-            <path d="M0 226 C116 193 192 224 302 198 C405 174 485 207 570 181 C626 164 673 171 720 153 L720 260 L0 260 Z" fill="#3f9e77" />
-            <g transform="translate(76 58)">
-              <rect x="0" y="38" width="118" height="82" rx="10" fill="#ffffff" opacity=".92" />
-              <path d="M21 38 V18 H96 V38" fill="none" stroke="#2f6f89" stroke-width="8" stroke-linecap="round" />
-              <text x="59" y="88" text-anchor="middle" font-size="30" font-weight="800" fill="#25445b">長さ</text>
-            </g>
-            <g transform="translate(290 80)">
-              <rect width="124" height="74" rx="12" fill="#fff8e8" stroke="#f0b75f" stroke-width="5" />
-              <text x="62" y="48" text-anchor="middle" font-size="27" font-weight="800" fill="#674519">めもり</text>
-            </g>
-            <g transform="translate(530 55)">
-              <circle cx="55" cy="55" r="49" fill="#fff" opacity=".94" />
-              <path d="M54 19 v39 l26 18" fill="none" stroke="#31506b" stroke-width="8" stroke-linecap="round" />
-              <text x="55" y="124" text-anchor="middle" font-size="24" font-weight="800" fill="#31506b">時計</text>
-            </g>
-          </svg>
-        </div>
-
         <div class="control-strip">
           <div class="mode-buttons" aria-label="あそび方を選ぶ">
-            <button id="learnMode" class="mode" type="button">まなぶ</button>
             <button id="quizMode" class="mode active" type="button">まいにち</button>
+            <button id="learnMode" class="mode" type="button">まなぶ</button>
             <button id="matchMode" class="mode" type="button">ペア</button>
             <button id="visualMode" class="mode" type="button">えで<ruby>見<rt>み</rt></ruby>る</button>
             <button id="reviewMode" class="mode" type="button"><ruby>復習<rt>ふくしゅう</rt></ruby></button>
@@ -77,6 +59,27 @@
         <section id="gameArea" class="game-area" aria-live="polite"></section>
       </section>
 
+      <section class="ranking" id="ranking" aria-labelledby="rankTitle" data-endpoint="">
+        <div class="rank-head">
+          <h2 id="rankTitle"><svg width="32" height="32" viewBox="0 0 24 24" fill="#ffda71" stroke="#995d10" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2v2q0 5 5 5m11-7h4v2q0 5-5 5M12 15v5m-5 1h10"/></svg>こんしゅうのランキング</h2>
+          <span id="rankDates"></span>
+        </div>
+        <div class="rank-profile">
+          <strong id="rankAlias"></strong>
+          <button id="editAlias" class="ghost-button" aria-expanded="false" aria-controls="aliasForm">なまえをかえる</button>
+          <strong id="rankPoints"></strong>
+        </div>
+        <form hidden id="aliasForm">
+          <select aria-label="まえのことば"></select>
+          <select aria-label="うしろのことば"></select>
+          <button class="primary-button">これにする</button>
+        </form>
+        <ol id="rankList"></ol>
+        <div class="rank-head">
+          <span id="rankStatus" role="status"></span>
+          <button hidden class="ghost-button" id="joinRanking"></button>
+        </div>
+      </section>
     </main>
 
     <script src="./content/units.js"></script>
@@ -86,6 +89,8 @@
     <script src="./arcade.js?v=12t"></script>
     <script src="./islands.js?v=12t"></script>
     <script src="./practice.js?v=12i"></script>
-    <script src="./app.js?v=12j"></script>
+    <script src="./app.js?v=12v"></script>
+    <script src="./rank-data.js?v=1"></script>
+    <script src="./ranking.js?v=1"></script>
   </body>
 </html>

@@ -1,0 +1,24 @@
+.ranking { margin-top:24px; background:white; padding:20px; border-top:4px solid var(--mint); }
+.rank-head,.rank-profile,.ranking form:not([hidden]),.ranking li,.ranking h2 {
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px;
+}
+.rank-head,.ranking li { justify-content:space-between; }
+.rank-head { font-size:14px; color:#536679; }
+.ranking h2 { margin:0; font-size:20px; color:var(--ink); }
+.rank-profile { margin:16px 0; padding:12px; background:#edf8f2; color:#176748; }
+#rankPoints { margin-left:auto; }
+.ranking select,.ranking button { min-height:44px; padding:8px 12px; border-radius:8px; font-weight:700; font-size:16px; }
+.ranking select { background:white; color:var(--ink); border:1px solid #a7bbc8; }
+.ranking [hidden] { display:none; }
+.ranking ol { padding:0; margin:12px 0; }
+.ranking li { padding:12px; border-bottom:1px solid var(--line); font-weight:bold; }
+.ranking li span { min-width:44px; text-align:center; color:#42586a; }
+.ranking li[data-rank="1"] span { background:#ffdf7d; color:#623e04; border-radius:8px; }
+.ranking li strong { flex:1; overflow-wrap:anywhere; }
+.ranking li.mine { background:#fff8dc; }
+#rankStatus { flex:1 1 200px; }
+@media(max-width:540px) {
+  .ranking { padding:12px 8px; }
+  .ranking li { font-size:14px; gap:6px; padding:10px 4px; }
+  .ranking h2 { font-size:17px; }
+}

@@ -519,7 +519,6 @@ function makeClockQuestion(topic, availableFacts) {
 }
 
 function renderRoundProgress(topic) {
-  const roundPct = Math.round((round.answered / round.total) * 100);
   const mastered = skills.filter(id => progress.achieved[skillKey(id)]).length;
   const totalFacts = skills.length;
   const topicPct = Math.round(mastered / totalFacts * 100);
@@ -530,7 +529,7 @@ function renderRoundProgress(topic) {
         <span>ごほうびまで あと ${round.total-round.answered} もん</span>
         <strong>${round.answered}/${round.total}</strong>
       </div>
-      <div class="meter big-meter"><span style="width:${roundPct}%"></span></div>
+      <div class="steps" aria-hidden="true">${Array.from({length:round.total},(_,i)=>`<span class="${i<round.answered?"lit":""}">${i<round.answered?"★":""}</span>`).join("")}</div>
       <div class="progress-line quiet">
         <span>まいにちの わざ</span>
         <strong>${mastered}/${totalFacts} こ <ruby>習得<rt>しゅうとく</rt></ruby></strong>
@@ -556,19 +555,19 @@ function renderQuiz(reviewOnly = false) {
   el.gameArea.innerHTML = `
     <div class="quiz-layout choice-only">
       <div class="question-panel">
-        <div class="topic-label story-label" style="background:#fff0bd;color:#8a6417">
-          おはなしもんだい · きょう ${todayDailyProgress().count || 0} もん
+        <div class="story-label">
+          <span>おはなしもんだい</span><span>きょう ${todayDailyProgress().count || 0} もん せいかい</span>
         </div>
         ${currentQuestion.visual || ""}
         <div class="question-text">${renderUnitText(currentQuestion.prompt)}</div>
-        ${renderRoundProgress(null)}
+
       </div>
       <div class="feedback-panel choice-panel">
-        <div class="big-result"><ruby>答<rt>こた</rt></ruby>えを<ruby>選<rt>えら</rt></ruby>んでね。</div>
         <div class="choices">
-          ${currentQuestion.choices.map((choice) => `<button class="answer-button" data-answer="${escapeHtml(choice)}" type="button">${renderUnitText(choice)}</button>`).join("")}
+          ${currentQuestion.choices.map((choice,i) => `<button class="answer-button" data-answer="${escapeHtml(choice)}" type="button"><span aria-hidden="true">${i+1}</span>${renderUnitText(choice)}</button>`).join("")}
         </div>
       </div>
+      ${renderRoundProgress(null)}
     </div>
   `;
 }
@@ -924,6 +923,7 @@ function answerQuestion(value) {
   }
 
   saveProgress();
+  if (isCorrect) document.dispatchEvent(new Event("study-correct"));
   renderShell();
   refreshVisibleRoundProgress();
   showAnswerDialog(isCorrect, value);
