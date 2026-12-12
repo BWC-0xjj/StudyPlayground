@@ -615,6 +615,21 @@ body.playing { overflow: hidden; }
   gap: 0;
 }
 .mole-board button { background: transparent; padding: 0; }
+.mole-board .trap { position: relative; }
+.mole-board .trap svg { filter: grayscale(1); }
+.mole-board .trap::after {
+  content: "×";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%,-50%);
+  border-radius: 50%;
+  background: #c61f39;
+  color: white;
+  border: 3px solid white;
+  font: bold 36px/1 Arial,sans-serif;
+  width: 36px;
+}
 .mole-board svg { width: 100%; height: 100%; pointer-events: none; }
 .mole-board .mole { opacity: 0; transform: translateY(26px); }
 .mole-board .up .mole { opacity: 1; transform: none; transition: transform .12s; }

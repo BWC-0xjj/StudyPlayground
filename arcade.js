@@ -95,14 +95,19 @@ function playMemory(screen,listen,signal,level,endStage) {
   board.className = "pairs-board";
   screen.appendChild(board);
   let first, matched, locked, delay;
+  let chances=[8,8,8,7,7][level-1];
+  const counter=screen.querySelector("b");
+  const size=3+level;
+  function refresh() {
+    counter.textContent=`♥ ${chances}　${matched}/${size}`;
+  }
   signal.addEventListener("abort",()=>clearTimeout(delay));
   function deal() {
     first = null;
     matched = 0;
     locked = false;
-    const size = 3+level;
     const deck = shuffle(faces.map((_,i)=>i)).slice(0,size);
-    screen.querySelector("b").textContent = "0/"+size;
+    refresh();
     board.innerHTML = shuffle(deck.concat(deck)).map((id,i)=>
       `<button data-face="${id}" aria-label="カード ${i+1}" style="--ink:${colors[id]}">?</button>`).join("");
   }
@@ -117,14 +122,18 @@ function playMemory(screen,listen,signal,level,endStage) {
       card.classList.add("found");
       first = null;
       const total = board.children.length/2;
-      screen.querySelector("b").textContent = ++matched + "/" + total;
+      matched++;
+      refresh();
       if (matched === total) {
         locked = true;
         delay = setTimeout(()=>endStage(true,total+"ペア そろったね！"),500);
       }
     } else {
       locked = true;
+      chances--;
+      refresh();
       delay = setTimeout(()=>{
+        if (!chances) return endStage(false,`${matched}ペア そろったよ。ばしょを おぼえてみよう！`);
         for (const item of [first,card]) {
           item.disabled = false;
           item.textContent = "?";
@@ -155,26 +164,37 @@ function playMoles(screen,listen,signal,level,endStage) {
   board.innerHTML = Array.from({length:9},(_,i)=>
     `<button aria-label="あな ${i+1}"><svg viewBox="0 0 220 140">${moleArt()}</svg></button>`).join("");
   const target = 4+level;
-  const speed = [1800,1500,1250,1000,800][level-1];
+  const speed = [1800,1500,1400,1200,1050][level-1];
   let active, previous, delay, score=0;
   function pop() {
     const next = Array.from(board.children).filter(btn=>btn!==previous);
     active = next[randomInt(0,next.length-1)];
     active.classList.add("up");
+    const others=shuffle(Array.from(board.children).filter(btn=>btn!==active));
+    const traps=level<3 ? 0 : level===5 ? 2 : 1;
+    for (const trap of others.slice(0,traps)) {
+      trap.classList.add("up","trap");
+      trap.setAttribute("aria-label","タッチしないで");
+    }
     delay = setTimeout(()=>endStage(false,`${score} / ${target} ひき。にげちゃった！`),speed);
   }
   const counter = screen.querySelector("b");
   counter.textContent="0/"+target;
   listen(board,"click",e=>{
     if (!active || !e.target.closest("button")) return;
+    if (e.target.closest(".trap")) return endStage(false,"ばつじるしは タッチしないよ。");
     if (e.target.closest("button")!==active) return endStage(false,"ちがう あなだったよ。");
     clearTimeout(delay);
     active.classList.remove("up");
+    board.querySelectorAll(".trap").forEach(btn=>{
+      btn.classList.remove("trap","up");
+      btn.setAttribute("aria-label","あな "+(Array.from(board.children).indexOf(btn)+1));
+    });
     previous=active;
     active=null;
     counter.textContent=++score+"/"+target;
     if (score===target) return endStage(true,target+"ひき ぜんぶ タッチ！");
-    delay=setTimeout(pop,260);
+    delay=setTimeout(pop,randomInt(220,490));
   });
   signal.addEventListener("abort",()=>clearTimeout(delay));
   pop();

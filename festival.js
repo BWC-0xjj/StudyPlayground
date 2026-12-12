@@ -64,12 +64,27 @@ function festival(kind) {
       <svg class="festival" viewBox="0 0 ${width} 600">
         ${background}
         <g id="item" color="#ff4555">${race?racer:circus?"":apple}</g>
+        ${race ? `<g id="pothole">
+          <path d="M-40-8l-12-12 9-10m82 38 12 9-6 12M9-24l7-12 11-3" stroke="#172033" stroke-width="5" fill="none"/>
+          <ellipse rx="46" ry="34" fill="#202839" stroke="#ffcd36" stroke-width="7"/>
+          <ellipse rx="46" ry="34" fill="none" stroke="#191c29" stroke-width="7" stroke-dasharray="13 12"/>
+          <path d="M-39-4l12-17 23-5 18 5 17 1 9 19-12 18-22 9-25-4-16-10Z" fill="#090e1b"/>
+          <path d="M-36 9l19 6 22 3 22-7 11-11-10 17-22 9-25-4Z" fill="#6e798c"/>
+        </g>` : ""}
+        ${!race && !circus ? `<g id="stone">
+          <path d="M-28 6L-18-21 9-29 28-7 22 22-14 26Z" fill="#455167" stroke="#192337" stroke-width="5"/>
+          <path d="M-11-12L12 12M12-12L-11 12" stroke="#ffdad5" stroke-width="8"/>
+        </g>` : ""}
         <g id="player" color="#ffee46">${race?racer:circus?acrobat:basket}</g>
       </svg>
       <footer class="${circus?"leap":"steer"}">${circus?'<button>すすむ ▶</button><button>ジャンプ</button>':'<button aria-label="ひだり">◀</button><button aria-label="みぎ">▶</button>'}</footer>`);
     const scene=screen.querySelector(".festival");
     const player=scene.querySelector("#player"), item=scene.querySelector("#item");
     const road=scene.querySelector("#road"), counter=screen.querySelector("b");
+    const pit=scene.querySelector("#pothole");
+    const stone=scene.querySelector("#stone");
+    let stoneLane=-1, drift=0;
+    let pitLane=-1;
     if (circus) return runCircus(screen,listen,signal,level,endStage,target);
     let lane=Math.floor(lanes/2), x=center(lane), score=0, lives=3;
     let distance=0, nextLane=lane, travel=0, flash=0;
@@ -98,10 +113,23 @@ function festival(kind) {
       distance=0;
       if (race) {
         nextLane=lane;
+        // Keep an adjacent escape lane. A new wave starts only after both obstacles exit.
+        const safeLane=lane===1 ? randomInt(0,1)*2 : 1;
+        const hasPit=level>=4 || (level===3 ? score%3!==0 : (score+1)%(4-level)===0);
+        pitLane=hasPit ? 3-nextLane-safeLane : -1;
+        if (hasPit && randomInt(0,1)) [nextLane,pitLane]=[pitLane,nextLane];
+        pit.style.display=hasPit ? "" : "none";
+        if (hasPit) place(pit,center(pitLane),-45);
         place(item,center(nextLane),-45);
       }
       else {
         nextLane=(nextLane+randomInt(1,lanes-1))%lanes;
+        drift=level>=4 && score%2===1 ? (nextLane<2 ? 1 : -1) : 0;
+        const landing=nextLane+drift;
+        stoneLane=level>=3 || (level===2 && score%2) ? landing+(landing<2 ? 1 : -1) : -1;
+        stone.style.display=stoneLane<0?"none":"";
+        if (stoneLane>=0) place(stone,center(stoneLane),-45);
+        place(item,center(nextLane),-45);
         item.style.color=["#f43653","#ff8b19","#a542c0"][randomInt(0,2)];
       }
       counter.textContent=(race?"":"♥ "+lives+"　")+score+"/"+target;
@@ -116,12 +144,22 @@ function festival(kind) {
       flash-=dt;
       player.style.opacity=flash>0?".4":"1";
       x+=Math.sign(center(lane)-x)*Math.min(Math.abs(center(lane)-x),dt*700);
-      if (road) road.setAttribute("transform",`translate(0 ${travel*1.8%80})`);
+      if (road) road.setAttribute("transform",`translate(0 ${travel%80})`);
       place(player,x,500);
-      place(item,center(nextLane),distance-45);
-      const gap=Math.abs(x-center(nextLane));
+      const itemX=center(nextLane+drift*Math.min(1,distance/380));
+      place(item,itemX,distance-45);
+      if (stoneLane>=0) place(stone,center(stoneLane),distance-45);
+      const gap=Math.abs(x-itemX);
       if (race) {
         const dy=Math.abs(distance-45-500);
+        if (pitLane>=0) {
+          place(pit,center(pitLane),distance-45);
+          // Test the car body against the oval opening, excluding the warning stripe.
+          const dx=Math.max(0,Math.abs(x-center(pitLane))-30);
+          if (Math.hypot(dx/40,Math.max(0,dy-40)/27)<=1) {
+            return endStage(false,`あなに おちた！ ${score} / ${target}`);
+          }
+        }
         // The wheels are wider than the nose and tail.
         if ((dy<=88 && gap<=50) || (dy<=81 && gap<=59) || (dy<=72 && gap<=68)) {
           return endStage(false,`ぶつかった！ ${score} / ${target}`);
@@ -131,7 +169,7 @@ function festival(kind) {
         return reset();
       }
       if (distance < 522) return;
-      if (gap<65) score++;
+      if (gap<60 && (stoneLane<0 || Math.abs(x-center(stoneLane))>55)) score++;
       else { lives--; flash=.32; }
       if (!lives) return endStage(false,`${score} / ${target}　もうすこし！`);
       if (score===target) return endStage(true,"ぜんぶ キャッチ！");
@@ -157,7 +195,12 @@ function runCircus(screen,listen,signal,level,endStage,target) {
   const speed=205+level*25;
   const duration=.96;
   const radius=98-level*5;
-  const rings=Array.from({length:target},(_,i)=>450+i*(470-level*12));
+  // Even the shortest gap leaves time to land before the next take-off mark.
+  const rings=[450];
+  for (let i=1;i<target;i++) {
+    const gap=level===1 ? 458 : randomInt(375,540);
+    rings.push(rings[i-1]+gap);
+  }
   const goal=rings[target-1]+350;
   const marker=speed*duration/2;
   course.innerHTML=rings.map(pos=>`

@@ -44,6 +44,7 @@ function playIslands(screen, listen, signal, level, endStage) {
   engine.gravity.y = 1.65;
   let score=0, hero, tiles, checkpoint, camera, goal, facing=1;
   let lives=3, shield=0;
+  const required=[1,3,5,7,9][level-1];
   const counter=screen.querySelector("b");
   function loseLife() {
     if (--lives === 0) return endStage(false,"ハートが なくなったよ。もういちど！");
@@ -87,7 +88,7 @@ function playIslands(screen, listen, signal, level, endStage) {
     if (floor) {
       grace=6;
       if (!floor.patrol && floor.position.x>checkpoint.position.x) checkpoint=floor;
-      if (p.x>=goal) return endStage(true,`ゴール！ ほしを ${score}こ あつめたよ。`);
+      if (p.x>=goal && score>=required) return endStage(true,`ゴール！ ほしを ${score}こ あつめたよ。`);
     } else grace--;
     const leap=grace>0 && jump>0;
     if (leap) grace=jump=0;
@@ -115,7 +116,7 @@ function playIslands(screen, listen, signal, level, endStage) {
           } else if (!shield) return loseLife();
         }
       }
-      if (t.star && Math.hypot(t.position.x-p.x,t.bounds.min.y-64-p.y)<48) {
+      if (t.star && Math.hypot(t.position.x-p.x,t.bounds.min.y-76-p.y)<48) {
         t.star=false;
         score++;
       }
@@ -202,7 +203,16 @@ function playIslands(screen, listen, signal, level, endStage) {
     }
     const fy=tiles[tiles.length-1].bounds.min.y;
     rect(goal,fy-138,7,138,"white");
-    rect(goal+7,fy-135,66,43,"#ef4268");
+    rect(goal+7,fy-135,66,43,score>=required?"#ef4268":"#435070");
+    if (score<required) {
+      ctx.fillStyle="#fff";
+      ctx.font="bold 17px sans-serif";
+      ctx.fillText("★ "+(required-score),goal+14,fy-108);
+      if (hero.position.x>goal-110) {
+        ctx.fillStyle="#172845";
+        ctx.fillText("← あと "+(required-score)+"こ",goal-95,fy-156);
+      }
+    }
     oval(goal+3,fy-140,8,8,"#ffce35");
     if (shield && shield%12<6) ctx.globalAlpha=.48;
     ctx.translate(hero.position.x,hero.position.y);
@@ -219,7 +229,7 @@ function playIslands(screen, listen, signal, level, endStage) {
     rect(-31,7,16,6,"#ffcf36");
     oval(0,-24,6,6,"#ffcf36");
     ctx.restore();
-    counter.textContent="♥ "+lives+"　★ "+score;
+    counter.textContent="♥ "+lives+"　★ "+score+"/"+required;
   }
   build();
   let last=performance.now(), lag=0;
