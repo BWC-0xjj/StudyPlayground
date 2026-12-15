@@ -999,7 +999,7 @@ function dailyDeadline() {
 }
 
 function updateGameButton() {
-  if (mode === "reward" && document.querySelector(".islands")) return;
+  if (mode === "reward" && document.querySelector(".arcade")) return;
   const until = dailyDeadline();
   const seconds = Math.ceil((until - Date.now()) / 1000);
   el.dailyGame.disabled = !!until && seconds <= 0;
@@ -1131,7 +1131,7 @@ function handleMatch(card) {
 }
 
 function setMode(nextMode) {
-  if (mode === "reward" && document.querySelector(".islands")) return;
+  if (mode === "reward" && document.querySelector(".arcade")) return;
   if (mode === "english") stopEnglishVoice();
   mode = nextMode;
   acceptingAnswer = false;
