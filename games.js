@@ -1,11 +1,12 @@
 import * as T from "./assets/build/three.module.min.js";
-import {race} from "./rally.js?v=3";
-import {studio} from "./studio.js";
+import {race} from "./rally.js?v=4";
+import {studio} from "./studio.js?v=4";
+import {skyPatrol} from "./patrol.js";
 
 export function createGames() {
   const renderer = new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
   const canvas = renderer.domElement;
-  const games = [race,studio];
+  const games = [race,studio,skyPatrol];
   const previews = games.map(game => {
     const view = game(1,true);
     renderer.setSize(800,500,false);

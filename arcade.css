@@ -26,7 +26,22 @@
 .arcade-menu {display:flex;gap:24px;width:min(92%,1080px);align-items:center;justify-content:center;}
 .arcade .arcade-menu button {padding:0;border-radius:8px;overflow:hidden;flex:1;min-width:0;
   text-align:left;box-shadow:0 7px #12264170;transition:transform .2s;touch-action:manipulation;}
-.arcade-menu img {display:block;width:100%;object-fit:cover;height:min(43vh,324px);}
+.arcade-menu img {display:block;width:100%;object-fit:cover;aspect-ratio:1.6;}
+.arcade-menu {max-height:100%;overflow:auto;padding:10px 2px 18px;touch-action:pan-y;}
+.arcade .arcade-menu button {touch-action:pan-y;}
+.arcade-result {max-height:100%;overflow:auto;padding:14px;max-width:96%;}
+.arcade-result .finish-rank {display:block;font-size:86px;line-height:1.3;color:#ffdc62;text-shadow:0 5px #172b50;}
+.finish-rank small {font-size:24px;color:white;}
+.arcade-result h2 {color:white;margin:6px 0;}
+.arcade-result p {margin:8px 0 18px;}
+.arcade-result button:disabled {opacity:.55;}
+.last-place {text-align:center;color:#196f67;font-size:22px;font-weight:bold;padding-bottom:10px;}
+@media(max-height:520px) {
+  .arcade-result .finish-rank {font-size:44px;}
+  .arcade-result div {font-size:22px;}
+  .arcade-result h2,.arcade-result p {margin:4px;}
+  .arcade-result button {font-size:16px;padding:6px 16px;}
+}
 .arcade-menu span {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:18px;font-size:21px;}
 .arcade-menu small {font-size:14px;color:#186958;}
 @media(hover:hover){.arcade-menu button:hover {transform:translateY(-5px);}}
@@ -58,10 +73,11 @@
 .arcade .aim {position:absolute;pointer-events:none;width:26px;height:26px;border:3px solid white;box-shadow:0 0 0 2px #19345488,inset 0 0 0 1px #19345488;border-radius:50%;transform:translate(-50%,-50%);}
 .arcade .aim::before {content:"";position:absolute;inset:7px;border-radius:50%;background:white;}
 .arcade .aim b {position:absolute;top:30px;left:-13px;width:48px;height:6px;border-radius:5px;background:#ffda65;transform-origin:left;}
-@media(max-aspect-ratio: 4/5){
-  .arcade-menu {flex-direction:column;gap:18px;width:min(90%,530px);}
+@media(max-aspect-ratio: 1/1),(max-width:570px){
+  .arcade-menu {flex-direction:column;gap:14px;width:min(90%,500px);justify-content:flex-start;}
   .arcade .arcade-menu button {width:100%;flex:none;}
-  .arcade-menu img {height:min(28vh,290px);}
+  .arcade-menu img {height:min(21vh,255px);}
+  .arcade-menu span {padding:10px;}
 }
 @media(max-width:720px),(max-height:490px){
   .arcade .stash {top:46px;left:6px;font-size:12px;}
@@ -85,4 +101,8 @@
 }
 @media(max-width:360px){
   .arcade .driving .pedal {width:66px;font-size:12px;}
+}
+@media(max-width:600px){
+  .arcade .pad.toys {gap:4px;}
+  .arcade .pad.toys button {min-width:42px;font-size:12px;padding:5px;}
 }

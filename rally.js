@@ -1,5 +1,5 @@
 import {T,pi,clamp,environment} from "./scene.js";
-import {course} from "./courses.js";
+import {course} from "./courses.js?v=4";
 
 // Share a single billboard texture per pickup, even on the longer tracks.
 function pickupArt(kind,keep) {
@@ -92,7 +92,7 @@ export function race(level) {
   box(scenery,route.ground,0,-.53,0,460,1,460);
   // Keep tall decorations clear of the opposite side of a hairpin.
   function clearOfRoad(p,r) {
-    return samples.every(q=>(p.x-q.x)**2+(p.z-q.z)**2>(8+r)**2);
+    return samples.every((q,i)=>(p.x-q.x)**2+(p.z-q.z)**2>(width(i*stride)+r)**2);
   }
   for(let i=0;i<steps;i++) {
     const s = stride*i;
@@ -124,9 +124,10 @@ export function race(level) {
         box(sign,cocoa,0,1.63,0,2.35,1.85,.14);
         for(const dy of [-1,1]) box(sign,lemon,0,1.63+dy*.34,.1,1.4,.32,.1).rotation.z=dir*dy*.56;
       }
-      if(i%5===0 && clearOfRoad(at(s,dir*11.6),2.3)) {
+      const verge=Math.max(w+3.25,11.6);
+      if(i%5===0 && clearOfRoad(at(s,dir*verge),2.3)) {
         const sweet = group(scenery);
-        align(sweet,s,dir*11.6);
+        align(sweet,s,dir*verge);
         cylinder(sweet,cream,0,2,0,.17,4,.17);
         const tint = candy[(i+dir+1)%6];
         if(level===2) {
@@ -172,6 +173,7 @@ export function race(level) {
     for (let j=-1;j<2;j++) ball(cloud,level===5?0xffdbef:0xffffff,j*4,-Math.abs(j),0,5,3,4);
   }
   const goal = align(group(scenery),0,0);
+  goal.scale.x=width(0)/8;
   for(let i=-1;i<=1;i+=2) cylinder(goal,berry,i*7.84,3.7,0,.4,7.4,.4);
   for(let i=0;i<16;i++) for(let j=0;j<2;j++) {
     const color = (i+j)%2 ? cream : cocoa;
@@ -213,13 +215,13 @@ export function race(level) {
     ball(body,berry,0,2.58,0,.24);
     ball(body,0x36b56c,.14,2.82,0,.23,.09,.1).rotation.z=.45;
     const jets = [-1,1].map(d=>ball(chassis,0x36faff,d*.52,.37,1.89,.13,.13,.54));
-    return {car,chassis,body,jets,s:-20+Math.ceil(num/2)*5,x:num===0?0:(num%2?3:-3),speed:0,num,air:0,vy:0};
+    return {car,chassis,body,jets,s:-20+num*5,x:num===0?0:(num%2?5:-5),speed:0,num,air:0,vy:0};
   }
-  const cars = [0,1,2,3,4,5].map(i=>kart(candy[(i+1)%6],i));
+  const cars = Array.from({length:[4,4,5,5,6][level-1]},(_,i)=>kart(candy[(i+1)%6],i));
   const me = cars[0];
   const items = [];
   for(let i=0;i<18;i++) {
-    const s = length*(i+.6)/18, x = ((i+level)%3-1)*(width(s)-3.1);
+    const s = 18+(length-54)*i/17, x = ((i+level)%3-1)*(width(s)-3.1);
     const boost = i%2===0;
     const model = align(group(),s,x,0,true);
     if(jumps.some(lip=>s>lip-16 && s<lip+7)) continue;
@@ -434,7 +436,8 @@ export function race(level) {
       collectPickups(dt);
       for(const rival of cars.slice(1)) {
         rival.speed=Math.min(rival.speed+dt*9,16.8+level*1.38+rival.num*.61+Math.sin(elapsed+rival.num));
-        rival.x=(rival.num%2?1:-1)*(3.25+2.1*Math.sin(elapsed*.75+rival.num*2.4))*(width(rival.s)-1.8)/6.2;
+        const lane=(3.25+2.1*Math.sin(elapsed*.75+rival.num*2.4))*(width(rival.s)-1.8)/6.2;
+        rival.x=(rival.num%2?1:-1)*T.MathUtils.lerp(5,lane,T.MathUtils.smoothstep(elapsed,1.5,4));
         advance(rival,dt);
         const gap=wrap(rival.s-me.s+length/2)-length/2;
         if (Math.abs(gap)<2.9 && Math.abs(me.x-rival.x)<2.22 && Math.abs(me.air-rival.air)<1.5) {
@@ -458,7 +461,7 @@ export function race(level) {
     const target=[3,3,2,2,1][level-1];
     ui.counter.textContent=`${coins%5} / 5`;
     ui.powers.textContent=[shield>0 ? "バリア "+Math.ceil(shield)+"s" : "",magnet>0 ? "じしゃく "+Math.ceil(magnet)+"s" : ""].filter(Boolean).join("　");
-    ui.status.textContent = `${rank}い / 6　${Math.max(1,1+Math.floor(me.s/length))}/${laps}しゅう`;
+    ui.status.textContent = `${rank}い / ${cars.length}　${clamp(1+Math.floor(me.s/length),1,laps)}/${laps}しゅう`;
     ui.info.textContent = running ? Math.round(me.speed*3.6)+" km/h" : `Lv.${level}　${target}い いない`;
     ui.signal.textContent=countdown>0 ? Math.ceil(countdown) : running && elapsed<.65 ? "GO!" : "";
     for(const [key,btn] of Object.entries(ui.buttons)) btn.classList.toggle("held",held.has(key));
@@ -471,7 +474,7 @@ export function race(level) {
     });
     if(me.s>=final) {
       ended=true;
-      ui.finish(rank<=target,`${rank}い ・ ${elapsed.toFixed(1)}びょう ・ コイン ${coins}まい　もくひょう：${target}い いない`);
+      ui.finish(rank<=target,`${route.name}　${elapsed.toFixed(1)}びょう ・ コイン ${coins}まい`,{rank,total:cars.length,target});
     }
   }
   function resize(aspect) {

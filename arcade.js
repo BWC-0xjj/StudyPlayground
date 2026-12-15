@@ -11,15 +11,18 @@ function playArcade(deadline, finish) {
   const title = screen.querySelector("strong");
   const clock = screen.querySelector("time");
   const leave = screen.querySelector(".leave");
-  const names = ["おかしグランプリ","きらめきガラス"];
-  if (progress.arcade?.edition !== 2 || progress.arcade.deadline !== deadline) {
-    progress.arcade = {edition:2,deadline,cleared:[0,0]};
+  const names = ["おかしグランプリ","おうちでポイ！","そらのガードたい"];
+  if (progress.arcade?.edition !== 3 || progress.arcade.deadline !== deadline) {
+    const previous = progress.arcade;
+    const races = previous?.edition === 2 && previous.deadline === deadline ? previous.cleared[0] : 0;
+    progress.arcade = {edition:3,deadline,cleared:[races,0,0]};
   }
   const cleared = progress.arcade.cleared;
   let runtime, session, closed = false;
 
   function stop() {
     if (closed) return;
+    const rank = stage.querySelector(".finish-rank")?.textContent;
     closed = true;
     clearInterval(timer);
     window.removeEventListener("pageshow",tick);
@@ -29,6 +32,12 @@ function playArcade(deadline, finish) {
     screen.remove();
     document.body.classList.remove("playing");
     finish();
+    if (rank && Date.now()>=deadline) {
+      const note=document.createElement("div");
+      note.className="last-place";
+      note.textContent="おかしグランプリ　"+rank;
+      el.gameArea.prepend(note);
+    }
   }
 
   function tick() {
@@ -61,23 +70,33 @@ function playArcade(deadline, finish) {
     const level = (cleared[index]%5)+1;
     if (result) {
       const complete = cleared[index]===5;
-      stage.innerHTML = `<div class="arcade-result"><div>${"★".repeat(cleared[index])}${"☆".repeat(5-cleared[index])}</div>
+      const podium = result.place;
+      stage.innerHTML = `<div class="arcade-result" role="status">
+        ${podium ? `<strong class="finish-rank">${podium.rank}い <small>/ ${podium.total}だい</small></strong>
+          <span>もくひょう　${podium.target}い いない</span>` : ""}
+        <div>${"★".repeat(cleared[index])}${"☆".repeat(5-cleared[index])}</div>
         <h2>${complete ? "ぜんぶ クリア！" : result.win ? "ステージ クリア！" : "おしい！"}</h2>
         <p>${result.message}</p>
         <button>${complete ? "ゲームひろばへ" : result.win ? "ステージ "+level+" へ" : "もういちど"}</button></div>`;
-      stage.querySelector("button").onclick = () => open(complete ? -1 : index);
+      const next=stage.querySelector("button");
+      if (podium) {
+        next.disabled=true;
+        const unlock=setTimeout(()=>{next.disabled=false;},1600);
+        session.signal.addEventListener("abort",()=>clearTimeout(unlock),{once:true});
+      }
+      next.onclick = () => open(complete ? -1 : index);
       return;
     }
     if (cleared[index]===5) cleared[index]=0;
     const signal = session.signal;
-    runtime.play(stage,signal,index,level,(win,message) => {
+    runtime.play(stage,signal,index,level,(win,message,place) => {
       if (signal.aborted || closed) return;
       if (Date.now() >= deadline) return stop();
       if (win) {
         cleared[index] = level;
         saveProgress();
       }
-      open(index,{win,message});
+      open(index,{win,message,place});
     });
   }
   const timer = setInterval(tick,250);
@@ -86,7 +105,7 @@ function playArcade(deadline, finish) {
   tick();
   if (closed) return;
   open();
-  import("./games.js?v=3").then(({createGames}) => {
+  import("./games.js?v=4").then(({createGames}) => {
     if (closed) return;
     runtime = createGames();
     open();

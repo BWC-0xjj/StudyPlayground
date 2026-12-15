@@ -64,6 +64,8 @@ export function course(level) {
   const up=new T.Vector3(0,1,0);
   function width(s) {
     const u=wrap(s)/length;
+    const startDistance=Math.min(u,1-u)*length;
+    if(startDistance<49) return 11-3*T.MathUtils.smoothstep(startDistance,22,49);
     for(const [a,b] of narrow) {
       if(u>a && u<b) return 8-2.65*T.MathUtils.smoothstep(Math.min(u-a,b-u),0,.034);
     }
