@@ -23,8 +23,10 @@ englishThemes.forEach(([title, sentence, meaning, tip, words]) => {
 let voice;
 function stopEnglishVoice() {
   if (!voice) return;
+  const previous = voice;
   voice = null;
   window.speechSynthesis.cancel();
+  previous.oncancelled?.();
 }
 
 function canSpeakEnglish() {
@@ -36,19 +38,27 @@ function listenButton(line) {
   return `<button type="button" class="en-listen" data-speak="${escapeHtml(line)}">▶ きく</button>`;
 }
 
-function speakEnglish(line) {
+function speakEnglish(line, options = {}) {
   stopEnglishVoice();
-  if (!canSpeakEnglish()) return;
+  if (!canSpeakEnglish()) return options.error?.();
   const utterance = new SpeechSynthesisUtterance(line);
   utterance.lang = "en-US";
-  utterance.rate = 0.8;
+  utterance.rate = options.rate || 0.8;
   voice = utterance;
+  utterance.oncancelled = options.cancel;
+  utterance.onend = () => {
+    if (voice !== utterance) return;
+    voice = null;
+    options.end?.();
+  };
   utterance.onerror = () => {
     if (voice !== utterance) return;
-    document.querySelectorAll(".en-listen").forEach(b => b.textContent = "もういちど きく");
     voice = null;
+    if (options.error) options.error();
+    else document.querySelectorAll(".en-listen").forEach(b => b.textContent = "もういちど きく");
   };
-  speechSynthesis.speak(utterance);
+  try { window.speechSynthesis.speak(utterance); }
+  catch { utterance.onerror(); }
 }
 
 document.addEventListener("click", event => {
@@ -84,6 +94,7 @@ function renderEnglish() {
   acceptingAnswer = true;
   saveProgress();
   el.gameArea.innerHTML = `
+    ${englishTabs()}
     <div class="quiz-layout choice-only english">
       <div class="question-panel">
         <div class="story-label"><span>${due ? "もういちど ・ " : ""}${w.title}</span><span>きょう ${todayDailyProgress().count || 0} もん せいかい</span></div>

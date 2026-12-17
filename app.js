@@ -1132,17 +1132,27 @@ function handleMatch(card) {
 
 function setMode(nextMode) {
   if (mode === "reward" && document.querySelector(".arcade")) return;
-  if (mode === "english") stopEnglishVoice();
+  if (mode === "english" || mode === "reading") stopEnglishVoice();
   mode = nextMode;
   acceptingAnswer = false;
-  el.englishMode.classList.toggle("active", mode === "english");
+  el.englishMode.classList.toggle("active", mode === "english" || mode === "reading");
   el.learnMode.classList.toggle("active", mode === "learn" || mode === "match");
   el.quizMode.classList.toggle("active", mode === "quiz");
-  if (mode === "learn") renderLearnMode();
+  if (mode === "reading") renderReading();
+  else if (mode === "learn") renderLearnMode();
   else if (mode === "match") renderMatch();
   else renderQuiz();
 }
 el.gameArea.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-english-tab]");
+  if (tab) {
+    if (tab.dataset.englishTab !== mode) {
+      progress.englishTab = tab.dataset.englishTab;
+      saveProgress();
+      setMode(progress.englishTab);
+    }
+    return;
+  }
   const learnTopic = event.target.closest("[data-learn-topic]");
   if (learnTopic) {
     openLearnTopic(learnTopic.dataset.learnTopic);
@@ -1210,7 +1220,7 @@ document.body.addEventListener("keydown", (event) => {
 el.learnMode.addEventListener("click", () => setMode("learn"));
 el.quizMode.addEventListener("click", () => setMode("quiz"));
 el.englishMode.addEventListener("click", () => {
-  if (mode !== "english") setMode("english");
+  if (mode !== "english" && mode !== "reading") setMode(progress.englishTab === "english" ? "english" : "reading");
 });
 el.dailyGame.addEventListener("click", () => startRewardGame(true));
 setInterval(updateGameButton, 1000);
