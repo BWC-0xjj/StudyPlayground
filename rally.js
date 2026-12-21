@@ -218,11 +218,21 @@ export function race(level) {
     return {car,chassis,body,jets,s:-20+num*5,x:num===0?0:(num%2?5:-5),speed:0,num,air:0,vy:0};
   }
   const cars = Array.from({length:[4,4,5,5,6][level-1]},(_,i)=>kart(candy[(i+1)%6],i));
+  const leadPace = [28.5,29.4,30.5,31,32.8][level-1];
+  const rivals = cars.slice(1);
+  for (const rival of rivals) {
+    rival.pace=leadPace-(rivals.length-rival.num)*2;
+    rival.boostIn=4+rival.num*1.7;
+    rival.turbo=0;
+  }
   const me = cars[0];
   const items = [];
   for(let i=0;i<18;i++) {
-    const s = 18+(length-54)*i/17, x = ((i+level)%3-1)*(width(s)-3.1);
+    const s = 18+(length-54)*i/17;
     const boost = i%2===0;
+    let lane=(i+level)%3-1;
+    if(boost && lane===0 && (level===1 || level===5)) lane=i%12<6 ? 1 : -1;
+    const x=lane*(width(s)-3.1);
     const model = align(group(),s,x,0,true);
     if(jumps.some(lip=>s>lip-16 && s<lip+7)) continue;
     if(boost) {
@@ -294,7 +304,7 @@ export function race(level) {
       align(c.car,c.s,c.x,0,true);
       c.chassis.position.y=c.air;
       c.chassis.rotation.x=c.air ? clamp(c.vy*.018,-.14,.17)-c.car.rotation.x : 0;
-      c.jets.forEach(j=>j.visible=c===me && turbo>0);
+      c.jets.forEach(j=>j.visible=(c===me ? turbo : c.turbo)>0);
     }
     const portrait = camera.aspect<1;
     const back = portrait ? 10.8 : 8.4;
@@ -434,8 +444,17 @@ export function race(level) {
       me.body.rotation.y=-steering*.16;
       advance(me,dt);
       collectPickups(dt);
-      for(const rival of cars.slice(1)) {
-        rival.speed=Math.min(rival.speed+dt*9,16.8+level*1.38+rival.num*.61+Math.sin(elapsed+rival.num));
+      for(const rival of rivals) {
+        // Brake for tight turns and save the next boost for a clear straight.
+        const bend=Math.abs(track(rival.s+9).curvature);
+        rival.boostIn-=dt;
+        rival.turbo=Math.max(0,rival.turbo-dt);
+        if(rival.boostIn<=0 && !bend && !track(rival.s+31).curvature) {
+          rival.turbo=1.1+.12*level;
+          rival.boostIn=15-level+rival.num*.4;
+        }
+        const pace=rival.pace+Math.sin(elapsed+rival.num)-bend*73+(rival.turbo>0?7:0);
+        rival.speed+=clamp(pace-rival.speed,-13*dt,dt*(9.5+level*.3));
         const lane=(3.25+2.1*Math.sin(elapsed*.75+rival.num*2.4))*(width(rival.s)-1.8)/6.2;
         rival.x=(rival.num%2?1:-1)*T.MathUtils.lerp(5,lane,T.MathUtils.smoothstep(elapsed,1.5,4));
         advance(rival,dt);
@@ -457,7 +476,7 @@ export function race(level) {
         else if(turbo<=0 && shield<=0) {me.speed*=.48;bump=.6;}
       }
     }
-    const rank=1+cars.slice(1).filter(c=>c.s>me.s).length;
+    const rank=1+rivals.filter(c=>c.s>me.s).length;
     const target=[3,3,2,2,1][level-1];
     ui.counter.textContent=`${coins%5} / 5`;
     ui.powers.textContent=[shield>0 ? "バリア "+Math.ceil(shield)+"s" : "",magnet>0 ? "じしゃく "+Math.ceil(magnet)+"s" : ""].filter(Boolean).join("　");

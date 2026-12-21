@@ -244,8 +244,8 @@ export function studio(level,preview) {
   held[2].material.roughness=.22;
   const trajectory=Array.from({length:14},()=>ball(scene,bright,0,0,0,.03));
   trajectory.forEach(dot=>dot.visible=false);
-  const goal=level+3;
-  let balls=goal+[5,5,4,4,3][level-1],score=0,slow=false,angle=0,type=0,drag=null,ending=0;
+  const goal=level+4;
+  let balls=goal+[4,4,3,3,2][level-1],score=0,slow=false,angle=0,type=0,drag=null,ending=0;
   let ui,picking=false,picked=null;
   const ray = new T.Raycaster();
   const heldPosition=new T.Vector3();

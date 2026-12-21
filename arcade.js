@@ -105,7 +105,7 @@ function playArcade(deadline, finish) {
   tick();
   if (closed) return;
   open();
-  import("./games.js?v=4").then(({createGames}) => {
+  import("./games.js?v=5").then(({createGames}) => {
     if (closed) return;
     runtime = createGames();
     open();

@@ -44,7 +44,7 @@ function loadProgress() {
       ...stored,
       mastered: stored.mastered || fallback.mastered,
       achieved: stored.achieved || fallback.achieved,
-      wrong: (stored.wrong || []).filter(k => [...skills,"challenge","blocks","weight"].some(id => skillKey(id) === k) || englishWords.some(w => w.key === k)),
+      wrong: (stored.wrong || []).filter(k => [...skills,"challenge"].some(id => skillKey(id) === k) || englishWords.some(w => w.key === k)),
       daily: stored.daily || fallback.daily
     };
     syncAchievedProgress(merged);
@@ -848,10 +848,6 @@ function answerQuestion(value) {
     progress.lastEnglish = currentQuestion.key;
     if (progress.enDeck) progress.enDeck = progress.enDeck.filter(key => key !== currentQuestion.key);
     speakEnglish(currentQuestion.formula);
-  }
-  if (mode === "quiz") {
-    if (currentQuestion.basic) day.practiceDeck.shift();
-    if (isCorrect) day.mathCount = (day.mathCount || 0) + 1;
   }
   recordPractice(currentQuestion.key, isCorrect);
   if (isCorrect) {

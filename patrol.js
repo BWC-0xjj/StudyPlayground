@@ -118,7 +118,7 @@ export function skyPatrol(level,preview) {
   const goal=6+level*2;
   const chief=enemies[5];
   function spawn(e,x,y,z) {
-    e.hp=e.boss?12+level*4:level>2 && serial%3===0?2:1;
+    e.hp=e.boss?12+level*5:level>1 && serial%3===0?2:1;
     e.full=e.hp;
     e.x=e.base=x;
     e.y=y;
@@ -223,7 +223,7 @@ export function skyPatrol(level,preview) {
       const next=enemies.find(e=>!e.boss && !e.model.visible);
       if(next) {
         spawn(next,((serial*3)%7-3)*.21,.73,-29);
-        spawnIn=2.4-level*.24;
+        spawnIn=2.25-level*.24;
       }
     }
     for(const e of enemies) {
@@ -246,11 +246,13 @@ export function skyPatrol(level,preview) {
         e.model.visible=false;
       }
       if((e.cool-=dt)<=0 && e.y>py+.23) {
-        const speed=.43+.052*level;
+        const speed=.45+.06*level;
         const dx=clamp((px-e.x)*speed/(e.y-py),-.43,.43);
         fire(true,e.x,e.y,e.z,dx,-speed);
-        if(e.boss && level>1) fire(true,e.x,e.y,e.z,-dx+.15,-speed);
-        e.cool=e.boss?1.75-level*.135:3.6;
+        if(e.boss && level>=4) {
+          for(const offset of [-.32,.32]) fire(true,e.x,e.y,e.z,dx+offset,-speed);
+        } else if(e.boss && level>1) fire(true,e.x,e.y,e.z,-dx+.15,-speed);
+        e.cool=e.boss?1.7-level*.135:3.6;
       }
     }
     layout();

@@ -1,7 +1,7 @@
 import * as T from "./assets/build/three.module.min.js";
-import {race} from "./rally.js?v=4";
-import {studio} from "./studio.js?v=4";
-import {skyPatrol} from "./patrol.js";
+import {race} from "./rally.js?v=5";
+import {studio} from "./studio.js?v=5";
+import {skyPatrol} from "./patrol.js?v=2";
 
 export function createGames() {
   const renderer = new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
