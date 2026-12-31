@@ -2,11 +2,11 @@
 
 const sceneCounts = {
   money:5, subtract:5, multiply:5, divide:5, length:5, measure:4, weight:4,
-  decimal:5, fraction:5, large:4, clock:5, chart:5, blocks:4, geometry:4, challenge:6
+  decimal:5, fraction:5, large:4, clock:5, chart:5, blocks:4, geometry:4, age:10, challenge:6
 };
 const skills = Object.keys(sceneCounts).filter(id => id !== "challenge");
 const illustrated = ["clock","chart","blocks","geometry"];
-const basicSkills = skills.filter(id => !illustrated.includes(id));
+const basicSkills = skills.filter(id => !illustrated.includes(id) && id !== "age");
 const skillKey = id => "story:" + id;
 
 function reviewDue(key) {
@@ -47,10 +47,10 @@ function nextStory() {
   const review = [3,7].includes(turn%10) && progress.wrong.find(k =>
     k.startsWith("story:") && k !== skillKey(progress.lastSkill) && reviewDue(k));
   if (review) return {...freshStory(review.slice(6)),kind:"もういちど"};
-  const group = drawCard(decks,"order",[...Array(7).fill("basic"),"picture","picture","challenge"],
-    progress.lastSkill==="challenge" ? "challenge" : null);
-  const id = group==="challenge" ? group : drawCard(decks,group,group==="picture" ? illustrated : basicSkills,progress.lastSkill);
-  const kind = {basic:"おはなしもんだい",picture:"えで かんがえよう",challenge:"スペシャルチャレンジ"};
+  const group = drawCard(decks,"order",[...Array(6).fill("basic"),"age","picture","picture","challenge"],progress.lastSkill);
+  const id = group==="basic" ? drawCard(decks,group,basicSkills,progress.lastSkill)
+    : group==="picture" ? drawCard(decks,group,illustrated,progress.lastSkill) : group;
+  const kind = {basic:"おはなしもんだい",age:"としくらべ",picture:"えで かんがえよう",challenge:"スペシャルチャレンジ"};
   return {...freshStory(id), kind:kind[group]};
 }
 
@@ -72,7 +72,71 @@ function freshStory(id) {
   return q;
 }
 
+function ageStory(scene) {
+  const [a,b,c,d] = shuffle(["ゆい","れん","あおい","はる","りく","みお","そら","なな","たく","さき"]);
+  const base = randomInt(8,11);
+  const gap = randomInt(1,3);
+  const other = gap%3+1;
+  const age = n => n+"さい";
+  const known = (name,n) => `${name}は ${age(n)}です。`;
+  const describe = diff => age(Math.abs(diff))+(diff>0?" 年上":" 年下");
+  const relation = (who,ref,diff) => `${who}は ${ref}より ${describe(diff)}`;
+  const calc = (start,diff) => `${start} ${diff>0?"+":"−"} ${Math.abs(diff)} = ${start+diff}`;
+
+  function question(people,prompt,options,formula,hint) {
+    const answer = options[0];
+    const pool = [...new Set(options)].slice(0,4);
+    return {key:skillKey("age"),prompt,answer,choices:shuffle(pool),formula,hint,
+      ageOrder:people.sort((p,q)=>p[1]-q[1])};
+  }
+  if (scene<4) {
+    // The known age can belong to either side of the comparison.
+    const diff = scene%2===0 ? gap : -gap;
+    const reverse = scene>=2;
+    const statement = reverse ? relation(b,a,-diff) : relation(a,b,diff);
+    return question([[a,base+diff],[b,base]],
+      `${known(b,base)}${statement}です。${a}は 何さい？`,
+      [base+diff,base-diff,base,base+diff+Math.sign(diff)].map(age),
+      calc(base,diff)+"さい",
+      `${reverse?"ふたりを 入れかえると、":"「より」の 前の "+b+"と くらべるよ。"}${relation(a,b,diff)}。だから ${base}${diff>0?"に":"から"} ${gap}を ${diff>0?"たす":"ひく"}よ。`);
+  }
+  if (scene===4) {
+    const diff = randomInt(0,1) ? gap : -gap;
+    return question([[a,base+diff],[b,base]],
+      `${known(b,base)}${relation(a,b,diff)}です。では、${b}は ${a}より 何さい 年上かな？ それとも 年下かな？`,
+      [-diff,diff,other,-other].map(describe),relation(b,a,-diff),
+      `ふたりを 入れかえると、年上と 年下も 入れかわるよ。としの さは ${age(gap)}の ままだね。`);
+  }
+  if (scene===5 || scene===6) {
+    const sign = scene===5 ? 1 : -1;
+    const mid = base+sign*gap, end = mid+sign*other;
+    const prompt = `${known(a,base)}${relation(a,b,-sign*gap)}です。${relation(c,b,sign*other)}です。${c}は 何さい？`;
+    return question([[a,base],[b,mid],[c,end]],prompt,
+      [end,mid,mid-sign*other,base-sign*(gap+other)].map(age),
+      `${calc(base,sign*gap)}、${calc(mid,sign*other)}`,
+      `まず ${relation(b,a,sign*gap)}だから ${age(mid)}。つぎに ${c}は そこから ${other}を ${sign>0?"たす":"ひく"}と ${age(end)}だよ。`);
+  }
+  if (scene===7 || scene===8) {
+    const sign = scene===7 ? 1 : -1;
+    const far = gap+other;
+    const swapped = randomInt(0,1);
+    const x = sign*(swapped?gap:far), y = sign*(swapped?far:gap);
+    return question([[a,base],[b,base+x],[c,base+y]],
+      `${known(a,base)}${relation(b,a,x)}です。${relation(c,a,y)}です。${b}は ${c}より どうかな？`,
+      [x-y,y-x,far+gap,-far-gap].map(describe),relation(b,c,x-y),
+      `ふたりとも ${a}より 年${sign>0?"上":"下"}だね。${b}は ${age(base+x)}、${c}は ${age(base+y)}。さは ${far} − ${gap} = ${age(other)}だよ。`);
+  }
+  const extra = randomInt(1,2);
+  const people = [[a,base],[b,base-gap],[c,base+other],[d,base-gap-extra]];
+  const oldest = randomInt(0,1);
+  return question(people,
+    `${known(a,base)}${relation(a,b,gap)}です。${relation(c,a,other)}です。${relation(b,d,extra)}です。${oldest?"上":"下"}から 2ばん目は だれ？`,
+    oldest?[a,b,c,d]:[b,a,c,d],`${oldest?"上":"下"}から 2ばん目は ${oldest?a:b}`,
+    `${d}は ${b}より 年下で、${b}は ${a}より 年下。${c}が いちばん 年上だよ。${oldest?"右":"左"}から 2人目を 見よう。`);
+}
+
 function story(id, scene = 0) {
+  if (id === "age") return ageStory(scene);
   const alternate = scene === 1;
   const r = randomInt;
   const key = skillKey(id);

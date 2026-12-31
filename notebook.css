@@ -67,6 +67,24 @@ body {
 .lesson-grid button:hover {border-color:#126759;}
 .lesson-grid span {font-size:35px;}
 .lesson-grid i {position:absolute;right:5px;top:4px;font-style:normal;}
+.lesson-grid [data-learn-topic="age"] {grid-column:1/-1;flex-direction:row;}
+.age-yori {background:#ffe49a;color:#633e09;border-radius:3px;}
+.age-diagram {font-size:16px;font-weight:800;color:var(--ink);}
+.age-diagram div,.age-diagram ol {display:flex;align-items:center;gap:6px;}
+.age-diagram i {flex:1;height:2px;background:#588b88;position:relative;}
+.age-diagram i::after {content:"";position:absolute;right:0;top:-4px;width:8px;height:8px;border:solid #588b88;border-width:2px 2px 0 0;transform:rotate(45deg);}
+.age-diagram ol {list-style:none;margin:6px 0;padding:0;}
+.age-diagram li {flex:1;text-align:center;background:#e4f2ff;border-radius:6px;padding:6px 0;}
+.age-diagram li:last-child {background:#ffebce;}
+.age-diagram b {display:block;font-size:15px;}
+.age-lesson {display:grid;gap:14px;}
+.age-lesson p {font-size:21px;font-weight:800;margin:6px 0;}
+.age-lesson button {width:100%;}
+.reason-box.age-reason strong {font-size:21px;line-height:1.6;}
+@media(max-width:420px){
+  .age-diagram,.age-diagram b {font-size:13px;}
+  .age-diagram ol {gap:3px;}
+}
 .classroom h3 {margin:28px 0 12px;}
 .awards {grid-template-columns:repeat(4,minmax(0,1fr));}
 .awards div {display:grid;gap:4px;text-align:center;font-size:14px;}

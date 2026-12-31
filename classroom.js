@@ -4,7 +4,8 @@ const classBack = '<button type="button" class="ghost-button" data-class-back>�
 const lessons = [
   ["decimal","🥤","しょうすう"], ["fraction","🍕","ぶんすう"], ["clock","⏰","とけい"],
   ["length","📏","ながさ"], ["weight","⚖️","おもさ"], ["blocks","🧱","つみき"],
-  ["money","👛","おかいもの"], ["divide","🍓","わけっこ"], ["match","🃏","たんいペア"]
+  ["money","👛","おかいもの"], ["divide","🍓","わけっこ"], ["match","🃏","たんいペア"],
+  ["age","↔","としくらべ"]
 ];
 
 function studyDays() {
@@ -39,6 +40,35 @@ function renderLearnMode() {
       `<div><span class="${n>=max?"earned":""}">${icon}</span>${label}<strong>${Math.min(n,max)} / ${max}</strong>
         <progress aria-label="${label}" value="${Math.min(n,max)}" max="${max}"></progress></div>`).join("")}</div>
   </section>`;
+}
+
+function ageText(text) {
+  return renderUnitText(text).replace(/より/g, "<mark class='age-yori'>より</mark>");
+}
+
+function ageDiagram(people) {
+  return `<div class="age-diagram">
+    <div>${renderUnitText("年下")}<i aria-hidden="true"></i>${renderUnitText("年上")}</div>
+    <ol>${people.map(([name,n])=>`<li>${name}<b>${n}さい</b></li>`).join("")}</ol>
+  </div>`;
+}
+
+function renderAgeLesson() {
+  el.gameArea.innerHTML = `${classBack}<section class="lab age-lesson">
+    <h2>${ageText("「より」の 前の 人と くらべよう")}</h2>
+    ${ageDiagram([["ゆい",7],["れん",10]])}
+    <div aria-live="polite"><p></p><b></b></div>
+    <button type="button" class="ghost-button" data-reverse>ふたりを 入れかえる</button>
+    <button type="button" class="primary-button" data-start-quiz>としくらべに ちょうせん</button>
+  </section>`;
+  const lesson = el.gameArea.querySelector(".age-lesson");
+  let reverse = false;
+  function show() {
+    lesson.querySelector("p").innerHTML = ageText(reverse ? "ゆいは れんより 3さい 年下。" : "れんは ゆいより 3さい 年上。");
+    lesson.querySelector("div[aria-live] b").textContent = reverse ? "ゆいは 10 − 3 = 7さい" : "れんは 7 + 3 = 10さい";
+  }
+  lesson.querySelector("[data-reverse]").onclick = () => { reverse=!reverse; show(); };
+  show();
 }
 
 function blockWall(width,height) {

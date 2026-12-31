@@ -197,6 +197,8 @@ function escapeHtml(value) {
 
 function renderUnitText(value) {
   return escapeHtml(value)
+    .replace(/年上/g, "<ruby>年上<rt>としうえ</rt></ruby>")
+    .replace(/年下/g, "<ruby>年下<rt>としした</rt></ruby>")
     .replace(/時間/g, "<ruby>時間<rt>じかん</rt></ruby>")
     .replace(/午前/g, "<ruby>午前<rt>ごぜん</rt></ruby>")
     .replace(/午後/g, "<ruby>午後<rt>ごご</rt></ruby>")
@@ -548,7 +550,8 @@ function renderQuiz(lesson = "") {
           <span>${currentQuestion.kind}</span><span>きょう ${todayDailyProgress().count || 0} もん せいかい</span>
         </div>
         ${currentQuestion.visual || ""}
-        <div class="question-text">${renderUnitText(currentQuestion.prompt)}</div>
+        <div class="question-text">${currentQuestion.ageOrder ? ageText(currentQuestion.prompt) : renderUnitText(currentQuestion.prompt)}</div>
+        ${lesson==="age"?classBack:""}
 
       </div>
       <div class="feedback-panel choice-panel">
@@ -563,6 +566,7 @@ function renderQuiz(lesson = "") {
 
 function openLearnTopic(topicId) {
   activeTopicId = topicId;
+  if (topicId === "age") return renderAgeLesson();
   if (topicId === "match") return setMode("match");
   if (topicId === "fraction") renderFractionLesson(topicById("fraction"));
   else if (topicId === "clock") renderClockLesson(topicById("clock"));
@@ -965,13 +969,14 @@ function showAnswerDialog(isCorrect, selectedAnswer) {
       <h3>${title}</h3>
       <p class="dialog-lead">${lead}</p>
       ${renderAnswerProgress(isCorrect)}
-      <div class="reason-box">
+      <div class="reason-box${currentQuestion.ageOrder?" age-reason":""}">
+        ${currentQuestion.ageOrder?ageDiagram(currentQuestion.ageOrder):""}
         <small>${mode === "english" ? "まねして いってみよう！" : "正しい考え方"}</small>
         <strong>${renderUnitText(currentQuestion.formula)}</strong>
         <span>${renderUnitText(currentQuestion.hint)}</span>
         ${mode === "english" ? listenButton(currentQuestion.formula) : ""}
       </div>
-      ${currentQuestion.lesson && isCorrect ? "<p>🏅 レッスン クリア！</p>" : ""}
+      ${currentQuestion.lesson && currentQuestion.lesson!=="age" && isCorrect ? "<p>🏅 レッスン クリア！</p>" : ""}
       ${completeText}
       ${complete
         ? `<button class="primary-button reward-start" data-play-reward type="button">10分 あそぶ</button>`
@@ -1040,7 +1045,7 @@ function closeAnswerDialog() {
   const dialog = document.querySelector(".answer-dialog-backdrop");
   if (dialog) dialog.remove();
   if (currentQuestion.lesson) {
-    if (currentQuestion.solved) setMode("learn");
+    if (currentQuestion.solved && currentQuestion.lesson!=="age") setMode("learn");
     else renderQuiz(currentQuestion.lesson);
   } else renderQuiz();
 }
